@@ -1,0 +1,24 @@
+---
+// The contact address, split in the HTML so scrapers don't find it whole; a
+// script joins it into a working mailto: link.
+import { CONTACT } from "../site";
+
+interface Props {
+  /** Read out between the two halves by screen readers before the script runs. */
+  at: string;
+  class?: string;
+}
+const { at, class: className } = Astro.props;
+---
+
+<a class:list={["mail", className]} data-u={CONTACT.emailUser} data-d={CONTACT.emailDomain} href="#contact">
+  {CONTACT.emailUser}<span aria-hidden="true">&#64;</span><span class="sr-only"> {at} </span>{CONTACT.emailDomain}
+</a>
+
+<script>
+  document.querySelectorAll<HTMLAnchorElement>("a.mail").forEach((a) => {
+    const addr = `${a.dataset.u}@${a.dataset.d}`;
+    a.href = `mailto:${addr}?subject=Hydrodrag`;
+    a.textContent = addr;
+  });
+</script>

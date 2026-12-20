@@ -2,6 +2,13 @@
 // Interactive comparison of the app's presets, from real model output
 // (crates/hydro_core/examples/export_curves.rs -> src/data/drag-curves.json).
 import data from "../data/drag-curves.json";
+import { num, signedPct, useT, type Lang } from "../i18n";
+
+interface Props {
+  lang: Lang;
+}
+const { lang } = Astro.props;
+const t = useT(lang).explorer;
 
 const SHOW = [
   "Tight streamline",
@@ -12,21 +19,27 @@ const SHOW = [
   "Freestyle glide (one arm)",
   "Streamline, knees bent",
 ];
-const LABELS: Record<string, string> = {
-  "Streamline, head up": "Streamline, head up 35°",
-  "Streamline at surface": "Streamline at the surface",
-};
 const presets = SHOW.map((name) => data.presets.find((p) => p.name === name)!).filter(Boolean);
+const label = (name: string) => t.presets[name]?.name || name;
+const describe = (p: { name: string; description: string }) => t.presets[p.name]?.description || p.description;
 const speeds = data.speeds_mps;
 const i0 = speeds.indexOf(2.0);
 const ref = presets[0];
 const tpose = data.presets.find((p) => p.name === "T-pose");
 
+/** "pace 0:50.0 /100 m", with the language's decimal separator. */
+const pace = (v: number) => {
+  const s = 100 / v;
+  return `${t.pace} ${Math.floor(s / 60)}:${num(lang, s % 60, 1).padStart(4, "0")} /100 m`;
+};
+
 const payload = {
+  lang,
+  pace: t.pace,
+  tooltip: t.tooltip,
   speeds,
   presets: presets.map((p) => ({
-    name: LABELS[p.name] ?? p.name,
-    description: p.description,
+    description: describe(p),
     drag: p.drag_n,
     form: p.pressure_n,
     wave: p.wave_n,
@@ -37,38 +50,38 @@ const payload = {
 // Initial render at 2.0 m/s so the chart works without JavaScript.
 const max0 = Math.max(...presets.map((p) => p.drag_n[i0])) * 1.04;
 const pct = (v: number) => `${((v / max0) * 100).toFixed(2)}%`;
-const tposeRatio = tpose ? (tpose.drag_n[i0] / ref.drag_n[i0]).toFixed(1) : null;
+const tposeRatio = tpose ? num(lang, tpose.drag_n[i0] / ref.drag_n[i0], 1) : null;
 ---
 
 <div class="explorer">
   <div class="controls">
-    <label for="speed" class="eyebrow">Glide speed</label>
+    <label for="speed" class="eyebrow">{t.speed}</label>
     <div class="readout">
-      <output id="speed-out" class="big">2.00</output><span class="unit">m/s</span>
-      <span class="pace mono" id="pace-out">pace 0:50.0 /100 m</span>
+      <output id="speed-out" class="big">{num(lang, speeds[i0], 2)}</output><span class="unit">m/s</span>
+      <span class="pace mono" id="pace-out">{pace(speeds[i0])}</span>
     </div>
     <input id="speed" type="range" min="0" max={speeds.length - 1} step="1" value={i0} aria-describedby="pace-out" />
-    <div class="scale mono"><span>{speeds[0].toFixed(1)}</span><span>{speeds[speeds.length - 1].toFixed(1)} m/s</span></div>
+    <div class="scale mono"><span>{num(lang, speeds[0], 1)}</span><span>{num(lang, speeds[speeds.length - 1], 1)} m/s</span></div>
 
     <dl class="legend">
-      <div><dt><i style="background:var(--form)"></i>Form</dt><dd>pressure on surfaces facing the flow</dd></div>
-      <div><dt><i style="background:var(--wave)"></i>Wave</dt><dd>energy lost making waves near the surface</dd></div>
-      <div><dt><i style="background:var(--friction)"></i>Friction</dt><dd>water dragging along the skin</dd></div>
+      <div><dt><i style="background:var(--form)"></i>{t.form}</dt><dd>{t.formText}</dd></div>
+      <div><dt><i style="background:var(--wave)"></i>{t.wave}</dt><dd>{t.waveText}</dd></div>
+      <div><dt><i style="background:var(--friction)"></i>{t.friction}</dt><dd>{t.frictionText}</dd></div>
     </dl>
   </div>
 
   <ol class="rows" id="rows">
     {presets.map((p, i) => (
-      <li class:list={["row", { ref: i === 0 }]} data-i={i} title={p.description}>
-        <span class="name">{LABELS[p.name] ?? p.name}</span>
+      <li class:list={["row", { ref: i === 0 }]} data-i={i} title={describe(p)}>
+        <span class="name">{label(p.name)}</span>
         <span class="bar">
           <span class="seg form" style={`width:${pct(p.pressure_n[i0])}`}></span>
           <span class="seg wave" style={`width:${pct(p.wave_n[i0])}`}></span>
           <span class="seg friction" style={`width:${pct(p.friction_n[i0])}`}></span>
         </span>
-        <span class="val mono"><b>{p.drag_n[i0].toFixed(1)}</b> N</span>
+        <span class="val mono"><b>{num(lang, p.drag_n[i0], 1)}</b> N</span>
         <span class="delta mono">
-          {i === 0 ? "reference" : `+${((p.drag_n[i0] / ref.drag_n[i0] - 1) * 100).toFixed(0)}%`}
+          {i === 0 ? t.reference : signedPct(lang, Math.round((p.drag_n[i0] / ref.drag_n[i0] - 1) * 100))}
         </span>
       </li>
     ))}
@@ -76,8 +89,8 @@ const tposeRatio = tpose ? (tpose.drag_n[i0] / ref.drag_n[i0]).toFixed(1) : null
 </div>
 
 <p class="foot muted">
-  Model output for a {data.body.height_m} m, {data.body.mass_kg} kg swimmer, passive glide. Hover a row for the pose.
-  {tposeRatio && <> A T-pose would cost <b class="hot">{tposeRatio}×</b> a tight streamline, so it's left off the chart.</>}
+  {t.foot(num(lang, data.body.height_m, 2), String(data.body.mass_kg))}
+  {tposeRatio && <Fragment set:html={t.tposeHtml(tposeRatio)} />}
 </p>
 
 <script type="application/json" id="drag-data" set:html={JSON.stringify(payload)} />
@@ -191,7 +204,7 @@ const tposeRatio = tpose ? (tpose.drag_n[i0] / ref.drag_n[i0]).toFixed(1) : null
   .row.ref .delta { color: var(--muted); }
 
   .foot { margin: 28px 0 0; font-size: 14.5px; max-width: 60em; }
-  .hot { color: var(--hot); }
+  .foot :global(.hot) { color: var(--hot); }
 
   @media (max-width: 900px) {
     .explorer { grid-template-columns: 1fr; }
@@ -202,8 +215,11 @@ const tposeRatio = tpose ? (tpose.drag_n[i0] / ref.drag_n[i0]).toFixed(1) : null
 </style>
 
 <script>
-  interface Preset { name: string; description: string; drag: number[]; form: number[]; wave: number[]; friction: number[] }
+  interface Preset { description: string; drag: number[]; form: number[]; wave: number[]; friction: number[] }
   const data = JSON.parse(document.getElementById("drag-data")!.textContent!) as {
+    lang: string;
+    pace: string;
+    tooltip: string;
     speeds: number[];
     presets: Preset[];
   };
@@ -212,15 +228,20 @@ const tposeRatio = tpose ? (tpose.drag_n[i0] / ref.drag_n[i0]).toFixed(1) : null
   const paceOut = document.getElementById("pace-out")!;
   const rows = [...document.querySelectorAll<HTMLElement>("#rows .row")];
 
+  const fixed = (digits: number) =>
+    new Intl.NumberFormat(data.lang, { minimumFractionDigits: digits, maximumFractionDigits: digits });
+  const [f0, f1, f2] = [fixed(0), fixed(1), fixed(2)];
+  const pct = new Intl.NumberFormat(data.lang, { style: "percent", signDisplay: "always", maximumFractionDigits: 0 });
+
   const pace = (v: number) => {
     const s = 100 / v;
-    return `pace ${Math.floor(s / 60)}:${(s % 60).toFixed(1).padStart(4, "0")} /100 m`;
+    return `${data.pace} ${Math.floor(s / 60)}:${f1.format(s % 60).padStart(4, "0")} /100 m`;
   };
 
   function render() {
     const i = Number(input.value);
     const v = data.speeds[i];
-    speedOut.textContent = v.toFixed(2);
+    speedOut.textContent = f2.format(v);
     paceOut.textContent = pace(v);
     const max = Math.max(...data.presets.map((p) => p.drag[i])) * 1.04;
     const ref = data.presets[0].drag[i];
@@ -230,9 +251,13 @@ const tposeRatio = tpose ? (tpose.drag_n[i0] / ref.drag_n[i0]).toFixed(1) : null
       form.style.width = `${(p.form[i] / max) * 100}%`;
       wave.style.width = `${(p.wave[i] / max) * 100}%`;
       friction.style.width = `${(p.friction[i] / max) * 100}%`;
-      row.querySelector(".val b")!.textContent = p.drag[i].toFixed(1);
-      row.title = `${p.description}\n${p.drag[i].toFixed(1)} N at ${v.toFixed(2)} m/s, about ${Math.round(p.drag[i] * v)} W to hold it`;
-      if (k > 0) row.querySelector(".delta")!.textContent = `+${((p.drag[i] / ref - 1) * 100).toFixed(0)}%`;
+      row.querySelector(".val b")!.textContent = f1.format(p.drag[i]);
+      const tip = data.tooltip
+        .replace("{drag}", f1.format(p.drag[i]))
+        .replace("{speed}", f2.format(v))
+        .replace("{watts}", f0.format(Math.round(p.drag[i] * v)));
+      row.title = `${p.description}\n${tip}`;
+      if (k > 0) row.querySelector(".delta")!.textContent = pct.format(Math.round((p.drag[i] / ref - 1) * 100) / 100);
     });
   }
   input.addEventListener("input", render);

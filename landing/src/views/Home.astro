@@ -1,0 +1,491 @@
+---
+// The landing page, in any language. src/pages/index.astro and
+// src/pages/[lang]/index.astro both render this.
+import Base from "../layouts/Base.astro";
+import Swimmer from "../components/Swimmer.astro";
+import Waves from "../components/Waves.astro";
+import Bubbles from "../components/Bubbles.astro";
+import DepthGauge from "../components/DepthGauge.astro";
+import AppShot from "../components/AppShot.astro";
+import DragExplorer from "../components/DragExplorer.astro";
+import LangSwitcher from "../components/LangSwitcher.astro";
+import MailLink from "../components/MailLink.astro";
+import SiteFooter from "../components/SiteFooter.astro";
+import data from "../data/drag-curves.json";
+import { REPO_URL, RELEASES_URL, INSTALLER_URL, ZIP_URL, VERSION, CONTACT } from "../site";
+import { localePath, num, signedPct, useT, type Lang } from "../i18n";
+
+interface Props {
+  lang: Lang;
+}
+const { lang } = Astro.props;
+const t = useT(lang);
+
+const at2 = (name: string) => {
+  const p = data.presets.find((p) => p.name === name)!;
+  return p.drag_n[data.speeds_mps.indexOf(2.0)];
+};
+const tight = at2("Tight streamline");
+const surface = at2("Streamline at surface");
+const headUp = at2("Streamline, head up");
+const rise = (v: number) => signedPct(lang, Math.round((v / tight - 1) * 100));
+
+const stats = [rise(surface), rise(headUp), null, null];
+const lanes = t.lanes.items.map((l, i) => ({ ...l, stat: stats[i] }));
+
+const stepAt = ["0 m", "5 m", "15 m", "25 m"];
+const steps = t.how.steps.map((s, i) => ({ ...s, at: stepAt[i] }));
+
+const download = (
+  `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m0 0-5-5m5 5 5-5M4 20h16"/></svg>`
+);
+---
+
+<Base title={t.meta.title} description={t.meta.description} lang={lang} path="/">
+  <DepthGauge />
+
+  <header class="hero">
+    <canvas class="water" aria-hidden="true"></canvas>
+    <div class="hero-inner">
+      <nav class="wrap nav">
+        <a class="logo" href="#top" aria-label={t.nav.home}>
+          <img src="/favicon.svg" width="30" height="30" alt="" />
+          <span>HYDRODRAG</span>
+        </a>
+        <div class="nav-end">
+          <div class="links">
+            <a href="#app">{t.nav.app}</a>
+            <a href="#explore">{t.nav.explore}</a>
+            <a href="#model">{t.nav.model}</a>
+            <a href="#contact">{t.nav.contact}</a>
+            <a href={REPO_URL}>{t.nav.github}</a>
+          </div>
+          <LangSwitcher lang={lang} path="/" />
+        </div>
+      </nav>
+
+      <div class="wrap hero-copy" id="top">
+        <p class="eyebrow">{t.hero.eyebrow}</p>
+        <h1 set:html={t.hero.titleHtml} />
+        <p class="lede">{t.hero.lede}</p>
+        <div class="cta">
+          <a class="btn btn-primary" href="#download"><Fragment set:html={download} />{t.hero.download}</a>
+          <a class="btn btn-ghost" href={REPO_URL}>{t.hero.source}</a>
+        </div>
+        <p class="meta mono">{VERSION && `v${VERSION} · `}{t.hero.platforms}</p>
+      </div>
+
+      <div class="hero-scene"><Swimmer lang={lang} /></div>
+      <p class="hint mono" aria-hidden="true">{t.hero.hint}</p>
+    </div>
+    <Waves fill="var(--bg)" height={70} />
+  </header>
+
+  <main>
+    <section class="section" id="app">
+      <div class="wrap">
+        <div class="section-head">
+          <p class="eyebrow">{t.app.eyebrow}</p>
+          <h2>{t.app.title}</h2>
+          <p class="lede">{t.app.lede}</p>
+        </div>
+        <AppShot lang={lang} />
+      </div>
+    </section>
+
+    <section class="section lanes-section">
+      <div class="wrap">
+        <div class="section-head">
+          <p class="eyebrow">{t.lanes.eyebrow}</p>
+          <h2>{t.lanes.title}</h2>
+        </div>
+        <div class="rope"></div>
+        {lanes.map((l, i) => (
+          <>
+            <article class="lane">
+              <span class="lane-no mono">{t.lanes.lane} {i + 1}</span>
+              <h3>{l.title}</h3>
+              <p class="muted">{l.text}</p>
+              {l.stat ? (
+                <p class="stat"><b>{l.stat}</b><span class="mono">{l.statNote}</span></p>
+              ) : <span></span>}
+            </article>
+            <div class="rope"></div>
+          </>
+        ))}
+      </div>
+    </section>
+
+    <section class="section" id="how">
+      <div class="wrap">
+        <div class="section-head">
+          <p class="eyebrow">{t.how.eyebrow}</p>
+          <h2>{t.how.title}</h2>
+          <p class="lede">{t.how.lede}</p>
+        </div>
+        <div class="pool">
+          <div class="pool-lane" aria-hidden="true">
+            <div class="rope"></div>
+            <div class="water-strip">
+              <div class="tline"></div>
+              <svg class="me" viewBox="0 0 60 20" width="60" height="20"><defs><linearGradient id="me-heat" x1="1" x2="0"><stop offset="0" stop-color="#e0331f"/><stop offset=".18" stop-color="#f6a12b"/><stop offset=".4" stop-color="#3cc9a0"/><stop offset="1" stop-color="#1a4fa8"/></linearGradient></defs><path d="M60 10c0-4-4-6.5-12-6.5C34 3.5 14 7 0 10c14 3 34 6.5 48 6.5 8 0 12-2.5 12-6.5z" fill="url(#me-heat)"/></svg>
+            </div>
+            <div class="rope"></div>
+          </div>
+          <ol class="steps">
+            {steps.map((s) => (
+              <li>
+                <span class="at mono">{s.at}</span>
+                <h3>{s.title}</h3>
+                <p class="muted">{s.text}</p>
+              </li>
+            ))}
+          </ol>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="explore">
+      <div class="wrap">
+        <div class="section-head">
+          <p class="eyebrow">{t.explore.eyebrow}</p>
+          <h2>{t.explore.title}</h2>
+          <p class="lede">{t.explore.lede}</p>
+        </div>
+        <DragExplorer lang={lang} />
+      </div>
+    </section>
+
+    <section class="section" id="model">
+      <div class="wrap model">
+        <div>
+          <p class="eyebrow">{t.model.eyebrow}</p>
+          <h2>{t.model.title}</h2>
+          <p class="lede">{t.model.lede}</p>
+        </div>
+        <div class="model-body">
+          <dl>
+            <dt>{t.model.formTerm}</dt>
+            <dd>{t.model.formText}</dd>
+            <dt>{t.model.frictionTerm}</dt>
+            <dd>{t.model.frictionText}</dd>
+            <dt>{t.model.waveTerm}</dt>
+            <dd>{t.model.waveText}</dd>
+            <dt>{t.model.calibrationTerm}</dt>
+            <dd>{t.model.calibrationText(num(lang, tight, 1))}</dd>
+          </dl>
+          <blockquote>
+            <p set:html={t.model.limitsHtml} />
+            <p class="muted">{t.model.tech}</p>
+          </blockquote>
+        </div>
+      </div>
+    </section>
+
+    <section class="download" id="download">
+      <Waves fill="rgba(90,200,250,.10)" height={80} flip />
+      <Bubbles count={22} />
+      <div class="wrap download-inner">
+        <p class="eyebrow">{VERSION ? t.download.version(VERSION) : t.download.latest} · {t.download.system}</p>
+        <h2>{t.download.title}</h2>
+        <p class="lede">{t.download.lede}</p>
+        <div class="cta">
+          <a class="btn btn-primary" href={INSTALLER_URL}><Fragment set:html={download} />{t.download.installer}</a>
+          <a class="btn btn-ghost" href={ZIP_URL}>{t.download.zip}</a>
+        </div>
+        <ol class="install">
+          {t.download.stepsHtml.map((s, i) => (
+            <li><span class="n mono">{String(i + 1).padStart(2, "0")}</span><p set:html={s} /></li>
+          ))}
+        </ol>
+        <p class="platforms mono">
+          <span class="on">{t.download.windows}</span><span>{t.download.linuxSoon}</span><span>{t.download.macSoon}</span>
+          <a href={RELEASES_URL}>{t.download.allReleases}</a>
+        </p>
+      </div>
+    </section>
+    <section class="section contact" id="contact">
+      <div class="wrap contact-grid">
+        <div class="section-head">
+          <p class="eyebrow">{t.contact.eyebrow}</p>
+          <h2>{t.contact.title}</h2>
+          <p class="lede">{t.contact.lede}</p>
+        </div>
+        <ul class="contact-list">
+          <li>
+            <span class="mono">{t.contact.email}</span>
+            <MailLink at={t.contact.at} />
+          </li>
+          <li><span class="mono">GitHub</span><a href={CONTACT.github} rel="me">github.com/LuisVarel4</a></li>
+          <li><span class="mono">LinkedIn</span><a href={CONTACT.linkedin} rel="me">linkedin.com/in/luisvare-la</a></li>
+        </ul>
+        <div class="license-note">
+          <p class="eyebrow">{t.contact.licenseEyebrow}</p>
+          <p set:html={t.contact.licenseHtml(localePath(lang, "/license"))} />
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <SiteFooter lang={lang} path="/" />
+</Base>
+
+<script>
+  import { mountWater } from "../scripts/water";
+  document.querySelectorAll<HTMLCanvasElement>("canvas.water").forEach(mountWater);
+</script>
+
+<style>
+  /* ---------- hero ---------- */
+  .hero {
+    position: relative;
+    overflow: hidden;
+    min-height: min(100svh, 980px);
+    display: flex;
+    flex-direction: column;
+  }
+  .water {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    display: block;
+    background:
+      radial-gradient(1200px 500px at 70% -10%, #0d4a6b 0%, transparent 60%),
+      linear-gradient(180deg, var(--bg2), var(--bg));
+  }
+  .hero-inner { position: relative; flex: 1; display: flex; flex-direction: column; }
+  .hero-inner > .wrap { width: 100%; }
+  .hero-inner, .hero-scene { min-width: 0; }
+  .hero-scene { overflow: hidden; }
+  .nav { display: flex; align-items: center; justify-content: space-between; padding-top: 24px; padding-bottom: 24px; }
+  .logo {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    font: 700 15px/1 var(--mono);
+    letter-spacing: 0.2em;
+    color: var(--ink);
+    text-decoration: none;
+  }
+  .nav-end { display: flex; align-items: center; gap: 30px; }
+  .links { display: flex; gap: 30px; }
+  .links a { color: var(--muted); text-decoration: none; font-size: 15px; transition: color 0.2s; }
+  .links a:hover { color: var(--ink); }
+
+  .hero-copy { padding-top: clamp(16px, 4vh, 64px); display: grid; gap: 20px; justify-items: start; }
+  h1 {
+    font-size: clamp(44px, 6.6vw, 92px);
+    max-width: 11.5em;
+    line-height: 0.96;
+    letter-spacing: -0.04em;
+  }
+  h1 :global(em) {
+    font-style: normal;
+    background: linear-gradient(100deg, #e0331f, #f6a12b 30%, var(--mint) 60%, var(--accent));
+    background-size: 200% 100%;
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+    animation: heat 8s ease-in-out infinite alternate;
+  }
+  @keyframes heat { to { background-position: 100% 0; } }
+  .cta { display: flex; flex-wrap: wrap; gap: 14px; margin-top: 6px; }
+  .meta { font-size: 12.5px; color: var(--muted); margin: 0; letter-spacing: 0.04em; }
+
+  .hero-scene { margin-top: auto; padding-top: 10px; }
+  .hint {
+    position: absolute;
+    right: 28px;
+    bottom: 96px;
+    margin: 0;
+    font-size: 11px;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: rgba(191, 233, 255, 0.4);
+  }
+  .hero :global(.waves) { margin-top: -40px; }
+
+  /* ---------- lanes ---------- */
+  .lane {
+    display: grid;
+    grid-template-columns: 90px minmax(0, 1.1fr) minmax(0, 1.3fr) minmax(0, 0.9fr);
+    gap: 32px;
+    align-items: baseline;
+    padding: 38px 0;
+  }
+  .lane-no { font-size: 11.5px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--accent); }
+  .lane p { margin: 0; }
+  .stat { display: grid; gap: 4px; justify-items: end; text-align: right; }
+  .stat b {
+    font: 700 clamp(36px, 4vw, 52px)/1 var(--display);
+    letter-spacing: -0.03em;
+    color: var(--hot);
+  }
+  .stat span { font-size: 11.5px; color: var(--muted); max-width: 22em; }
+
+  /* ---------- pool / steps ---------- */
+  .pool-lane { margin-bottom: 36px; }
+  .water-strip {
+    position: relative;
+    height: 70px;
+    background:
+      linear-gradient(90deg, rgba(90, 200, 250, 0.08), rgba(90, 200, 250, 0.02)),
+      repeating-linear-gradient(90deg, transparent 0 39px, rgba(255, 255, 255, 0.035) 39px 40px),
+      repeating-linear-gradient(0deg, transparent 0 34px, rgba(255, 255, 255, 0.035) 34px 35px);
+    margin: 8px 0;
+  }
+  .tline {
+    /* the black line on the pool floor, ending in the T at the wall */
+    position: absolute;
+    left: 0;
+    right: 10px;
+    top: 50%;
+    height: 6px;
+    margin-top: -3px;
+    background: #01070b;
+    border-radius: 3px;
+  }
+  .tline::after {
+    content: "";
+    position: absolute;
+    right: -2px;
+    top: -22px;
+    width: 6px;
+    height: 50px;
+    background: #01070b;
+    border-radius: 3px;
+  }
+  .me {
+    position: absolute;
+    top: 50%;
+    left: 0;
+    margin-top: -10px;
+    filter: drop-shadow(0 0 12px rgba(90, 200, 250, 0.6));
+    animation: swim 9s cubic-bezier(0.45, 0, 0.55, 1) infinite alternate;
+  }
+  @keyframes swim { to { left: calc(100% - 70px); } }
+  @supports (animation-timeline: view()) {
+    .me {
+      animation: swim linear both;
+      animation-timeline: view();
+      animation-range: cover 15% cover 75%;
+    }
+  }
+  .steps {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 32px;
+  }
+  .steps li { position: relative; padding-top: 20px; border-top: 1px solid var(--line); }
+  .steps li::before {
+    content: "";
+    position: absolute;
+    top: -5px;
+    left: 0;
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    background: var(--accent);
+    box-shadow: 0 0 14px rgba(90, 200, 250, 0.7);
+  }
+  .at { font-size: 12px; color: var(--accent); letter-spacing: 0.08em; }
+  .steps h3 { margin: 8px 0 8px; font-size: 22px; }
+  .steps p { margin: 0; font-size: 15.5px; }
+
+  /* ---------- model ---------- */
+  .model { display: grid; grid-template-columns: 1fr 1.15fr; gap: clamp(40px, 7vw, 100px); }
+  .model > div:first-child { display: grid; gap: 18px; align-content: start; }
+  .model dl { margin: 0; display: grid; grid-template-columns: 140px 1fr; }
+  .model dt, .model dd { padding: 16px 0; border-top: 1px solid var(--line); margin: 0; }
+  .model dt { font-weight: 600; }
+  .model dd { color: var(--muted); }
+  blockquote {
+    margin: 40px 0 0;
+    padding: 4px 0 4px 24px;
+    border-left: 3px solid var(--hot);
+  }
+  blockquote p { margin: 0 0 10px; }
+
+  /* ---------- download ---------- */
+  .download {
+    position: relative;
+    overflow: hidden;
+    padding-bottom: clamp(90px, 12vw, 160px);
+    background: linear-gradient(180deg, transparent, rgba(13, 74, 107, 0.35));
+  }
+  .download-inner { position: relative; display: grid; gap: 20px; justify-items: center; text-align: center; padding-top: 40px; }
+  .download h2 { font-size: clamp(48px, 7vw, 92px); letter-spacing: -0.04em; }
+  .download .cta { justify-content: center; margin-top: 10px; }
+  .install {
+    list-style: none;
+    margin: 26px 0 0;
+    padding: 0;
+    display: grid;
+    gap: 10px;
+    max-width: 640px;
+    text-align: left;
+    color: var(--muted);
+    font-size: 15.5px;
+  }
+  .install li { display: grid; grid-template-columns: 34px 1fr; }
+  .install .n { color: var(--accent); font-size: 12.5px; padding-top: 3px; }
+  .install p { margin: 0; }
+  .install :global(b) { color: var(--ink); font-weight: 600; }
+  .platforms { display: flex; flex-wrap: wrap; justify-content: center; gap: 22px; font-size: 12.5px; color: var(--muted); margin: 20px 0 0; }
+  .platforms .on { color: var(--ink); }
+  .platforms .on::before { content: "● "; color: var(--mint); }
+
+  /* ---------- contact ---------- */
+  .contact-grid { display: grid; grid-template-columns: 1.1fr 1fr; gap: 20px clamp(40px, 7vw, 100px); align-items: start; }
+  .contact .section-head { margin-bottom: 0; }
+  .contact-list { list-style: none; margin: 8px 0 0; padding: 0; }
+  .contact-list li {
+    display: grid;
+    grid-template-columns: 100px 1fr;
+    align-items: baseline;
+    padding: 20px 0;
+    border-bottom: 1px solid var(--line);
+  }
+  .contact-list li:first-child { border-top: 1px solid var(--line); }
+  .contact-list .mono { font-size: 12px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); }
+  /* :global so the link inside MailLink gets the same look. */
+  .contact-list :global(a) {
+    font: 600 clamp(18px, 1.8vw, 22px)/1.3 var(--display);
+    color: var(--ink);
+    text-decoration: none;
+    overflow-wrap: anywhere;
+    background: linear-gradient(var(--accent), var(--accent)) 0 100% / 0 2px no-repeat;
+    transition: background-size 0.35s ease, color 0.2s ease;
+  }
+  .contact-list :global(a:hover) { color: var(--accent); background-size: 100% 2px; }
+  .license-note {
+    grid-column: 1 / -1;
+    margin-top: 40px;
+    padding: 4px 0 4px 24px;
+    border-left: 3px solid var(--accent);
+    max-width: 760px;
+    display: grid;
+    gap: 10px;
+  }
+  .license-note p { margin: 0; }
+  .license-note p:last-child { color: var(--muted); }
+
+  @media (max-width: 960px) {
+    .links { display: none; }
+    .lane { grid-template-columns: 1fr; gap: 10px; }
+    .stat { justify-items: start; text-align: left; }
+    .steps { grid-template-columns: 1fr 1fr; }
+    .model { grid-template-columns: 1fr; }
+    .contact-grid { grid-template-columns: 1fr; }
+    .model dl { grid-template-columns: 1fr; }
+    .model dd { border-top: 0; padding-top: 0; }
+    .hint { display: none; }
+  }
+  @media (max-width: 560px) {
+    .steps { grid-template-columns: 1fr; }
+  }
+</style>

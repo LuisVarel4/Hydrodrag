@@ -1,0 +1,292 @@
+import type { Dict } from "./en";
+
+export const es: Dict = {
+  langLabel: "Idioma",
+
+  meta: {
+    title: "Hydrodrag: mira de dónde viene tu resistencia",
+    description:
+      "App de escritorio gratuita para nadadores: coloca un cuerpo 3D en el agua y mira, en vivo, qué partes del cuerpo generan más resistencia.",
+  },
+
+  nav: {
+    home: "Inicio de Hydrodrag",
+    app: "La app",
+    explore: "Compara posturas",
+    model: "El modelo",
+    contact: "Contacto",
+    github: "GitHub",
+  },
+
+  hero: {
+    eyebrow: "Gratis · código en GitHub · para nadadores y entrenadores",
+    titleHtml: "Mira de dónde viene tu <em>resistencia</em>.",
+    lede: "Coloca un cuerpo 3D en el agua, ajusta la velocidad y la profundidad, y un mapa de calor en vivo te muestra qué partes de ti te frenan más. Mueve una articulación y los números cambian al instante.",
+    download: "Descargar para Windows",
+    source: "Ver el código",
+    platforms: "Windows 10/11 · Linux y macOS próximamente",
+    hint: "toca el agua",
+  },
+
+  app: {
+    eyebrow: "La app",
+    title: "Hecha para nadadores, no para ingenieros.",
+    lede: "Sin configuración, sin mallas, sin esperar una simulación. Todo lo que ves abajo se actualiza mientras mueves un control.",
+  },
+
+  lanes: {
+    eyebrow: "Y en los siguientes carriles",
+    title: "Pequeños cambios, medidos.",
+    lane: "Carril",
+    items: [
+      {
+        title: "La profundidad lo cambia todo",
+        text: "Deslízate en la superficie o a 0,6 m y mira cómo sube y baja la resistencia por oleaje. Por eso la fase subacuática después de cada pared es la parte más rápida de la carrera.",
+        statNote: "el mismo streamline a 0,15 m en vez de 0,6 m",
+      },
+      {
+        title: "Fija una referencia",
+        text: "Fija tu mejor streamline. Cada cambio posterior muestra la diferencia en newtons y en porcentaje, en total y por parte del cuerpo.",
+        statNote: "levantar la cabeza 35° para mirar al frente",
+      },
+      {
+        title: "Tu cuerpo, tus números",
+        text: "Ajusta estatura, masa y las proporciones de brazos, piernas, torso y hombros. Mira el área frontal, el área de arrastre (CdA) y la potencia necesaria para mantener un ritmo.",
+        statNote: "",
+      },
+      {
+        title: "Guárdalo y compártelo",
+        text: "Los escenarios se guardan como pequeños archivos JSON. Copia uno al portapapeles y envíalo a tu entrenador o compañero para que lo abra en su equipo.",
+        statNote: "",
+      },
+    ],
+  },
+
+  how: {
+    eyebrow: "Cómo funciona",
+    title: "Un largo, cuatro pasos.",
+    lede: "De «creo que mi streamline está bien» a «mi cabeza me cuesta 15 N».",
+    steps: [
+      { title: "Impúlsate", text: "Elige una postura: streamline cerrado, cabeza arriba, brazos a los lados, rodillas flexionadas, deslizamiento con un brazo." },
+      { title: "Ajusta el nado", text: "Velocidad, profundidad, cabeceo y balanceo. El ritmo por 100 m se actualiza sobre la marcha." },
+      { title: "Mueve el cuerpo", text: "Mueve los controles de las articulaciones y mira cómo reaccionan al instante el mapa de calor y los totales." },
+      { title: "Toca la pared", text: "Fija una referencia, compara, guarda el escenario y compártelo." },
+    ],
+  },
+
+  explore: {
+    eyebrow: "Compara posturas",
+    title: "Lo que cuesta levantar la cabeza 35°.",
+    lede: "Los mismos números que calcula la app. Mueve la velocidad y mira cómo la resistencia crece más o menos con su cuadrado.",
+  },
+
+  model: {
+    eyebrow: "El modelo",
+    title: "Lo bastante rápido para seguir tus manos.",
+    lede: "Hydrodrag usa un modelo de ingeniería en tiempo real, elegido para que los números se actualicen mientras mueves un control.",
+    formTerm: "Resistencia de forma",
+    formText:
+      "La presión de impacto sobre las superficies que dan de frente al flujo, más la succión en la estela detrás de ellas. Un búfer de profundidad a lo largo del flujo decide qué superficies quedan protegidas por las que van delante.",
+    frictionTerm: "Fricción de la piel",
+    frictionText: "La línea de fricción ITTC-57, con un factor de forma para un cuerpo hidrodinámico.",
+    waveTerm: "Resistencia por oleaje",
+    waveText: "Alcanza su máximo cerca de la superficie, alrededor de la velocidad de casco, y se desvanece por debajo de unos 0,6 m.",
+    calibrationTerm: "Calibración",
+    calibrationText: (newtons: string) =>
+      `Un streamline cerrado a 2 m/s da ${newtons} N, dentro del rango publicado de 50–80 N de resistencia pasiva en nadadores de élite.`,
+    limitsHtml:
+      "<b>Límites honestos.</b> Esto no es CFD. Los valores absolutos son estimaciones; el modelo está hecho para comparar una postura con otra. La propulsión activa y los ciclos de brazada animados están en la hoja de ruta.",
+    tech: "Escrito en Rust con el motor Bevy. Un solo programa, unos 60 fps con gráficos integrados.",
+  },
+
+  download: {
+    version: (v: string) => `Versión ${v}`,
+    latest: "Última versión",
+    system: "Windows 10/11, 64 bits",
+    title: "Consigue Hydrodrag.",
+    lede: "Gratis para uso personal, de equipo y escolar. Se instala solo para tu usuario: sin permisos de administrador y sin cuenta.",
+    installer: "Descargar instalador",
+    zip: ".zip portátil",
+    stepsHtml: [
+      "Ejecuta <code>hydrodrag-setup-windows-x64.exe</code>.",
+      "Si Windows SmartScreen dice que no reconoce la app (aún no tiene firma de código), haz clic en <b>Más información</b> y luego en <b>Ejecutar de todas formas</b>.",
+      "Abre Hydrodrag desde el menú Inicio, el acceso directo del escritorio o buscando <b>Hydrodrag</b> en la búsqueda de Windows.",
+    ],
+    windows: "Windows",
+    linuxSoon: "Linux · pronto",
+    macSoon: "macOS · pronto",
+    allReleases: "Todas las versiones →",
+  },
+
+  contact: {
+    eyebrow: "Contacto",
+    title: "¿Preguntas, ideas, una postura que se ve mal?",
+    lede: "Escríbeme. Soy nadador, así que los comentarios de otros nadadores y entrenadores son lo más útil que me puedes enviar.",
+    email: "Correo",
+    at: "arroba",
+    licenseEyebrow: "Licencia",
+    licenseHtml: (href: string) =>
+      `Cualquiera puede descargar Hydrodrag, usarlo, leer el código y compartirlo, siempre que no sea con fines comerciales. ¿Quieres usarlo comercialmente, por ejemplo en un producto, servicio o programa de entrenamiento de pago? Escríbeme primero. Lee <a href="${href}">la licencia en palabras sencillas</a>.`,
+  },
+
+  footer: {
+    tagline: "Gratis para uso no comercial · hecho por un nadador, en Rust",
+    terms: "Términos y condiciones",
+    license: "Licencia",
+    source: "Código en GitHub",
+  },
+
+  appShot: {
+    alt: "Hydrodrag: un nadador en streamline cerrado a 0,6 m de profundidad con un mapa de calor de resistencia, controles de articulaciones a la izquierda y el desglose de la resistencia a la derecha.",
+    notes: [
+      {
+        title: "Mueve cada articulación",
+        text: "Cuello, columna, hombros, codos, muñecas, caderas, rodillas y tobillos, todo dentro de los límites anatómicos. El modo simétrico refleja izquierda y derecha.",
+      },
+      { title: "Ajusta el nado", text: "Velocidad con ritmo por 100 m, profundidad de deslizamiento, cabeceo, balanceo y giro." },
+      {
+        title: "Mapa de calor en vivo",
+        text: "Cada zona de la piel se colorea según la resistencia que genera. Las zonas protegidas, como la cabeza metida entre los brazos, se ven frías.",
+      },
+      { title: "Resistencia total", text: "En newtons, dividida en forma, oleaje y fricción de la piel, con la potencia necesaria para mantener el ritmo." },
+      { title: "De dónde viene", text: "Cada parte del cuerpo ordenada según su parte. Pasa el cursor por una y se ilumina en 3D." },
+      { title: "Resistencia según velocidad", text: "La curva de la postura actual, desde un deslizamiento suave hasta velocidad de sprint." },
+    ],
+  },
+
+  explorer: {
+    speed: "Velocidad de deslizamiento",
+    pace: "ritmo",
+    form: "Forma",
+    formText: "presión sobre las superficies que dan de frente al flujo",
+    wave: "Oleaje",
+    waveText: "energía perdida al formar olas cerca de la superficie",
+    friction: "Fricción",
+    frictionText: "el agua que roza a lo largo de la piel",
+    reference: "referencia",
+    tooltip: "{drag} N a {speed} m/s, unos {watts} W para mantenerlo",
+    foot: (height: string, mass: string) =>
+      `Resultados del modelo para un nadador de ${height} m y ${mass} kg, en deslizamiento pasivo. Pasa el cursor por una fila para ver la postura.`,
+    tposeHtml: (ratio: string) =>
+      ` Una postura en T costaría <b class="hot">${ratio}×</b> lo de un streamline cerrado, así que no aparece en la gráfica.`,
+    presets: {
+      "Tight streamline": {
+        name: "Streamline cerrado",
+        description: "Brazos apretados detrás de la cabeza, manos una sobre otra, puntas de los pies estiradas. Profundidad 0,6 m.",
+      },
+      "Streamline at surface": {
+        name: "Streamline en la superficie",
+        description: "El mismo streamline, pero en la superficie: aparece la resistencia por oleaje.",
+      },
+      "Streamline, head up": {
+        name: "Streamline, cabeza arriba 35°",
+        description: "Mirando al frente en vez de hacia abajo: la cabeza sale de la sombra de los brazos.",
+      },
+      "Arms at sides": {
+        name: "Brazos a los lados",
+        description: "Deslizamiento con los brazos junto al cuerpo (posición de la filipina en braza).",
+      },
+      "Loose streamline": {
+        name: "Streamline suelto",
+        description: "Brazos separados, codos y muñecas flexionados, pies sin estirar.",
+      },
+      "Freestyle glide (one arm)": {
+        name: "Deslizamiento de crol (un brazo)",
+        description: "Brazo delantero extendido, el otro junto al cuerpo, en la superficie.",
+      },
+      "Streamline, knees bent": {
+        name: "Streamline, rodillas flexionadas",
+        description: "Streamline con las rodillas bajadas, como al empezar una patada.",
+      },
+    },
+  },
+
+  swimmer: {
+    aria: "Un nadador deslizándose en streamline. Las líneas de flujo se separan alrededor del cuerpo; el pecho y la cabeza brillan más.",
+    torso: "Torso",
+    head: "Cabeza",
+  },
+
+  legal: {
+    back: "Volver a Hydrodrag",
+    updated: "Última actualización",
+    date: "20 de diciembre de 2026",
+    translationNote:
+      "Esta traducción se ofrece para tu comodidad. Si hay alguna diferencia con la versión en inglés, prevalece la versión en inglés.",
+  },
+
+  terms: {
+    title: "Términos y condiciones · Hydrodrag",
+    description: "Los términos para usar la app Hydrodrag y este sitio web, en palabras sencillas.",
+    eyebrow: "Términos y condiciones",
+    heading: "La letra pequeña, en corto.",
+    lede: "Estos términos cubren la app de escritorio Hydrodrag y este sitio web. Al descargar o usar cualquiera de los dos, los aceptas. Si no estás de acuerdo, por favor no los uses.",
+    sections: [
+      {
+        title: "Quién hace Hydrodrag",
+        html: "<p>Hydrodrag es un proyecto independiente de Luis Varela, un nadador que escribe software. No es el producto de una empresa y no hay ningún servicio de pago detrás.</p>",
+      },
+      {
+        title: "La licencia",
+        html: '<p>Tus derechos para usar, copiar, compartir y modificar la app vienen de la <a href="{license}">licencia PolyForm Noncommercial 1.0.0</a>. En resumen: cualquier uso no comercial es gratis. Vender Hydrodrag, incluirlo en un producto o servicio de pago, o usarlo en entrenamiento o consultoría de pago requiere una licencia aparte y por escrito.</p>',
+      },
+      {
+        title: "Estimaciones, no consejos",
+        html: "<p>Hydrodrag usa un modelo simplificado en tiempo real. No es dinámica de fluidos computacional ni una medición de laboratorio, y los valores absolutos son estimaciones. El modelo está hecho para comparar una postura con otra.</p><p>Nada en la app ni en este sitio es un consejo médico, de entrenamiento o de seguridad. Habla con un entrenador o un médico cualificado antes de cambiar tu forma de entrenar, y nunca practiques apneas ni deslizamientos largos bajo el agua sin compañía.</p>",
+      },
+      {
+        title: "Buen uso de la app y del sitio",
+        html: "<ul><li>No quites ni cambies los avisos de copyright y de licencia.</li><li>No hagas pasar una versión modificada por el Hydrodrag oficial, ni digas que la respaldo si no es así.</li><li>No uses este sitio ni copias de la app para difundir malware o hacer daño a otras personas.</li></ul>",
+      },
+      {
+        title: "Descargas y actualizaciones",
+        html: '<p>Las descargas oficiales vienen solo de la <a href="{releases}">página de versiones en GitHub</a>, a la que enlazan los botones de este sitio. Una copia obtenida en otro lugar puede haber sido modificada.</p><p>La app aún no tiene firma de código, así que Windows puede mostrar una advertencia antes de ejecutarla. Las actualizaciones no están garantizadas: las funciones pueden cambiar y el proyecto puede detenerse en cualquier momento.</p>',
+      },
+      {
+        title: "Tus datos",
+        html: "<p>La app funciona sin conexión. No hay cuenta ni telemetría, y no envía nada por internet. Tus escenarios se guardan como archivos en tu propio equipo, y tú decides quién los recibe.</p><p>Este sitio web no usa cookies ni analítica. Solo recuerda tu elección de idioma en tu propio navegador. Las empresas que alojan el sitio y las descargas (Cloudflare y GitHub) pueden guardar registros técnicos, como direcciones IP, según sus propias políticas de privacidad. Si me escribes, uso tu dirección solo para responderte.</p>",
+      },
+      {
+        title: "Sin garantía",
+        html: "<p>En la medida en que lo permita la ley, Hydrodrag y este sitio se ofrecen tal cual, sin garantía de ningún tipo, incluida la de que sean exactos, estén libres de errores o sirvan para un fin concreto.</p>",
+      },
+      {
+        title: "Limitación de responsabilidad",
+        html: "<p>En la medida en que lo permita la ley, no soy responsable de ningún daño o pérdida derivados de usar, o de no poder usar, la app, sus resultados o este sitio. Nada en estos términos limita los derechos que la ley de tu país no permite limitar.</p>",
+      },
+      {
+        title: "Cambios en estos términos",
+        html: "<p>Puedo actualizar estos términos a medida que el proyecto crezca. La fecha al principio de esta página indica la versión más reciente. Si sigues usando Hydrodrag después de un cambio, se aplican los nuevos términos.</p>",
+      },
+    ],
+    contactTitle: "Contacto",
+    contactText: "¿Preguntas sobre estos términos? Escríbeme o abre un issue en GitHub.",
+  },
+
+  license: {
+    title: "Licencia · Hydrodrag",
+    description: "Hydrodrag es gratis para uso no comercial bajo la licencia PolyForm Noncommercial 1.0.0.",
+    eyebrow: "Licencia",
+    heading: "Gratis para uso no comercial.",
+    lede: "Hydrodrag se publica bajo la licencia PolyForm Noncommercial 1.0.0. Esto es lo que significa en palabras sencillas, seguido del texto legal completo.",
+    canTitle: "Puedes",
+    can: [
+      "Descargarlo y usarlo gratis: por tu cuenta, con tu equipo o club, en el colegio o para investigación.",
+      "Leer y estudiar el código fuente.",
+      "Compartir copias con otras personas, siempre que vayan acompañadas de la licencia y del aviso de copyright.",
+      "Modificarlo y construir sobre él, con fines no comerciales.",
+    ],
+    needTitle: "Necesitas permiso para",
+    need: [
+      "Vender Hydrodrag o una versión modificada.",
+      "Incluirlo en un producto o servicio de pago.",
+      "Usarlo en entrenamiento, consultoría u otro trabajo comercial de pago.",
+    ],
+    commercialTitle: "Licencia comercial",
+    commercialText: "¿Quieres usar Hydrodrag comercialmente? Escríbeme primero y acordamos una licencia.",
+    noticeTitle: "Aviso obligatorio",
+    fullTitle: "Texto completo de la licencia",
+    fullNote: "El texto oficial está en inglés, y solo la versión en inglés es legalmente vinculante.",
+    disclaimer: "Este resumen está aquí para ayudar, pero no es asesoría legal ni sustituye al texto de la licencia que sigue.",
+  },
+};

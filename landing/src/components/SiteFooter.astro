@@ -1,0 +1,42 @@
+---
+import LangSwitcher from "./LangSwitcher.astro";
+import { localePath, useT, type Lang, type SitePath } from "../i18n";
+import { REPO_URL } from "../site";
+
+interface Props {
+  lang: Lang;
+  path: SitePath;
+}
+const { lang, path } = Astro.props;
+const t = useT(lang);
+---
+
+<footer class="site-footer">
+  <div class="wrap foot">
+    <a class="logo" href={localePath(lang, "/")}><img src="/favicon.svg" width="24" height="24" alt="" /><span>HYDRODRAG</span></a>
+    <span class="muted tagline">{t.footer.tagline}</span>
+    <nav class="foot-links">
+      <a href={localePath(lang, "/term-and-conditions")} aria-current={path === "/term-and-conditions" ? "page" : undefined}>{t.footer.terms}</a>
+      <a href={localePath(lang, "/license")} aria-current={path === "/license" ? "page" : undefined}>{t.footer.license}</a>
+      <a href={REPO_URL}>{t.footer.source}</a>
+      <LangSwitcher lang={lang} path={path} up />
+    </nav>
+  </div>
+</footer>
+
+<style>
+  .site-footer { border-top: 1px solid var(--line); padding: 34px 0 50px; font-size: 14px; }
+  .foot { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 16px 28px; }
+  .logo {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    font: 700 15px/1 var(--mono);
+    letter-spacing: 0.2em;
+    color: var(--ink);
+    text-decoration: none;
+  }
+  .foot-links { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 22px; }
+  .foot-links > a { color: var(--muted); text-decoration: none; transition: color 0.2s; }
+  .foot-links > a:hover, .foot-links > a[aria-current] { color: var(--ink); }
+</style>

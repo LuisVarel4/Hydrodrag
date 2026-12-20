@@ -8,7 +8,6 @@ export const REPO_URL = `https://github.com/${REPO}`;
 export const RELEASES_URL = `${REPO_URL}/releases`;
 export const INSTALLER_URL = `${RELEASES_URL}/latest/download/hydrodrag-setup-windows-x64.exe`;
 export const ZIP_URL = `${RELEASES_URL}/latest/download/hydrodrag-windows-x64.zip`;
-export const LICENSE_URL = `${REPO_URL}/blob/main/LICENSE`;
 
 export const CONTACT = {
   // Split so the address isn't sitting in the HTML for scrapers; joined by a script.

@@ -1,14 +1,22 @@
 ---
 // The real app screenshot with numbered markers on each part of the interface.
 // Hover a marker or a legend entry to light up its partner.
-const notes = [
-  { x: 14, y: 50, title: "Pose every joint", text: "Neck, spine, shoulders, elbows, wrists, hips, knees and ankles, all within anatomical limits. Symmetric mode mirrors left and right." },
-  { x: 20, y: 27, title: "Set the swim", text: "Speed with pace per 100 m, glide depth, pitch, roll and yaw." },
-  { x: 50, y: 39, title: "Live drag heatmap", text: "Every patch of skin is coloured by the drag it makes. Shielded areas, like a head tucked between the arms, go cool." },
-  { x: 93, y: 3.5, title: "Total drag", text: "In Newtons, split into form, wave and skin friction, with the power you need to hold the pace." },
-  { x: 74, y: 38, title: "Where it comes from", text: "Every body part ranked by its share. Hover one and it lights up in 3D." },
-  { x: 83, y: 86, title: "Drag vs speed", text: "The curve for the current pose, from an easy glide to sprint speed." },
+import { useT, type Lang } from "../i18n";
+
+interface Props {
+  lang: Lang;
+}
+const t = useT(Astro.props.lang).appShot;
+// Marker positions on the screenshot, in % of its width and height, in the order of t.notes.
+const at = [
+  { x: 14, y: 50 },
+  { x: 20, y: 27 },
+  { x: 50, y: 39 },
+  { x: 93, y: 3.5 },
+  { x: 74, y: 38 },
+  { x: 83, y: 86 },
 ];
+const notes = t.notes.map((n, i) => ({ ...n, ...at[i] }));
 ---
 
 <figure class="shot">
@@ -19,7 +27,7 @@ const notes = [
       height="1050"
       loading="lazy"
       decoding="async"
-      alt="Hydrodrag: a swimmer in tight streamline at 0.6 m depth with a drag heatmap, joint sliders on the left and a drag breakdown on the right."
+      alt={t.alt}
     />
     {notes.map((n, i) => (
       <button class="pin" style={`left:${n.x}%;top:${n.y}%`} data-i={i} aria-label={n.title}>

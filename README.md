@@ -94,6 +94,8 @@ npm run dev        # http://127.0.0.1:4321
 npm run build      # static output in landing/dist
 ```
 
+The site is in English, Spanish, German, French and Italian. English lives at the root (`/`, `/license`, `/term-and-conditions`) and the others under a prefix (`/es/license`). On a first visit to an English URL the site switches to the browser's language if it has it; picking one from the language menu is remembered. All text is in `landing/src/i18n/`: `en.ts` is the source, and every other file is typed against it, so your editor flags a missing string. The `/license` page reads the repository's `LICENSE` file at build time.
+
 The "Compare poses" chart uses real model output. Regenerate it after changing the physics:
 
 ```sh

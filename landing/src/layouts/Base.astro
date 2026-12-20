@@ -2,28 +2,64 @@
 import "@fontsource-variable/bricolage-grotesque";
 import "@fontsource-variable/jetbrains-mono";
 import "../styles/global.css";
+import { DEFAULT_LANG, LANG_STORAGE_KEY, LOCALES, localePath, type Lang, type SitePath } from "../i18n";
 
 interface Props {
   title: string;
   description: string;
+  lang: Lang;
+  /** This page's path in the default language, e.g. "/license". */
+  path: SitePath;
 }
-const { title, description } = Astro.props;
+const { title, description, lang, path } = Astro.props;
 const ogImage = new URL("/screenshot.png", Astro.site);
+const canonical = new URL(localePath(lang, path), Astro.site);
+const alternates = LOCALES.map((l) => ({ lang: l, href: new URL(localePath(l, path), Astro.site).href }));
+const redirect = { locales: LOCALES, fallback: DEFAULT_LANG, key: LANG_STORAGE_KEY, path };
 ---
 
 <!doctype html>
-<html lang="en">
+<html lang={lang}>
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
+    {/*
+      On an English URL, go to the saved language, or else the browser's, if it's
+      one we have. Runs before anything paints. A URL with a language prefix is
+      left alone, so a shared link opens in the language it was sent in.
+    */}
+    {lang === DEFAULT_LANG && (
+      <script define:vars={{ redirect }}>
+        (function () {
+          var want = null;
+          try { want = localStorage.getItem(redirect.key); } catch (e) {}
+          if (!want) {
+            var list = navigator.languages && navigator.languages.length ? navigator.languages : [navigator.language || ""];
+            for (var i = 0; i < list.length; i++) {
+              var code = String(list[i]).toLowerCase().split("-")[0];
+              if (redirect.locales.indexOf(code) >= 0) { want = code; break; }
+            }
+          }
+          if (want && want !== redirect.fallback && redirect.locales.indexOf(want) >= 0) {
+            var to = "/" + want + (redirect.path === "/" ? "" : redirect.path);
+            location.replace(to + location.search + location.hash);
+          }
+        })();
+      </script>
+    )}
     <title>{title}</title>
     <meta name="description" content={description} />
     <meta name="theme-color" content="#04121c" />
+    <link rel="canonical" href={canonical} />
+    {alternates.map((a) => <link rel="alternate" hreflang={a.lang} href={a.href} />)}
+    <link rel="alternate" hreflang="x-default" href={new URL(path, Astro.site)} />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="/icon-512.png" />
     <meta property="og:type" content="website" />
+    <meta property="og:locale" content={lang} />
     <meta property="og:title" content={title} />
     <meta property="og:description" content={description} />
+    <meta property="og:url" content={canonical} />
     <meta property="og:image" content={ogImage} />
     <meta name="twitter:card" content="summary_large_image" />
   </head>

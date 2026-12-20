@@ -2,6 +2,13 @@
 // A swimmer in tight streamline, seen from the side, with flow lines that part
 // around the body and wobble in the wake behind the feet. All geometry is
 // computed here at build time; the browser only runs the SVG animations.
+import { num, useT, type Lang } from "../i18n";
+
+interface Props {
+  lang: Lang;
+}
+const { lang } = Astro.props;
+const t = useT(lang).swimmer;
 
 type Pt = [number, number];
 const CY = 160;     // body axis
@@ -152,8 +159,8 @@ const hot = [
 
 // Labels from the app for this pose at 2.0 m/s.
 const labels = [
-  { x: 910, y: 205, lx: 850, ly: 262, text: "#1 Torso 15.4 N" },
-  { x: 1003, y: 192, lx: 1040, ly: 244, text: "#2 Head 15.0 N" },
+  { x: 910, y: 205, lx: 850, ly: 262, text: `#1 ${t.torso} ${num(lang, 15.4)} N` },
+  { x: 1003, y: 192, lx: 1040, ly: 244, text: `#2 ${t.head} ${num(lang, 15.0)} N` },
 ];
 ---
 
@@ -162,7 +169,7 @@ const labels = [
   viewBox="165 40 1280 240"
   preserveAspectRatio="xMidYMid slice"
   role="img"
-  aria-label="A swimmer gliding in streamline. Flow lines part around the body; the chest and head glow hottest."
+  aria-label={t.aria}
 >
   <defs>
     <linearGradient id="sw-base" gradientUnits="userSpaceOnUse" x1={TOES} y1="0" x2={TOES + 720} y2="0">

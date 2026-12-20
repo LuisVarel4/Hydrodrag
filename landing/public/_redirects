@@ -1,0 +1,5 @@
+# Common spellings of the terms page, sent to the real one (Cloudflare Pages).
+/terms-and-conditions        /term-and-conditions        301
+/terms                       /term-and-conditions        301
+/:lang/terms-and-conditions  /:lang/term-and-conditions  301
+/:lang/terms                 /:lang/term-and-conditions  301
