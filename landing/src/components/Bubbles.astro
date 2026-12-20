@@ -19,8 +19,8 @@ const bubbles = Array.from({ length: count }, () => ({
 <div class="bubbles" aria-hidden="true">
   {bubbles.map((b) => (
     <span
-      style={`left:${b.left.toFixed(1)}%;--s:${b.size.toFixed(1)}px;--sway:${b.sway.toFixed(0)}px;animation-duration:${b.dur.toFixed(1)}s;animation-delay:${b.delay.toFixed(1)}s`}
-    ><i style={`animation-duration:${(b.dur / 3).toFixed(1)}s`}></i></span>
+      style={`left:${b.left.toFixed(1)}%;--s:${b.size.toFixed(1)}px;--sway:${b.sway.toFixed(0)}px;--dur:${b.dur.toFixed(1)}s;--delay:${b.delay.toFixed(1)}s`}
+    ><i style={`--sdur:${(b.dur / 3).toFixed(1)}s`}></i></span>
   ))}
 </div>
 
@@ -29,7 +29,7 @@ const bubbles = Array.from({ length: count }, () => ({
   span {
     position: absolute;
     bottom: -30px;
-    animation: rise linear infinite;
+    animation: rise var(--dur) linear var(--delay) infinite;
   }
   i {
     display: block;
@@ -38,7 +38,7 @@ const bubbles = Array.from({ length: count }, () => ({
     border-radius: 50%;
     background: radial-gradient(circle at 32% 30%, rgba(255, 255, 255, 0.7) 0 12%, rgba(140, 240, 208, 0.12) 40%, rgba(90, 200, 250, 0.05) 70%);
     box-shadow: inset 0 0 0 1px rgba(191, 233, 255, 0.35);
-    animation: sway ease-in-out infinite alternate;
+    animation: sway var(--sdur) ease-in-out infinite alternate;
   }
   @keyframes rise {
     0% { transform: translateY(0); opacity: 0; }
@@ -48,4 +48,22 @@ const bubbles = Array.from({ length: count }, () => ({
   }
   @keyframes sway { from { transform: translateX(calc(var(--sway) * -0.5)); } to { transform: translateX(calc(var(--sway) * 0.5)); } }
   .bubbles { container-type: size; }
+  /* With animations off, the bubbles stop where they are instead of vanishing:
+     this undoes the site-wide "end every animation" rule and pauses them. */
+  :global(html[data-motion="off"]) .bubbles span,
+  :global(html[data-motion="off"]) .bubbles i {
+    animation-duration: var(--dur) !important;
+    animation-iteration-count: infinite !important;
+    animation-play-state: paused !important;
+  }
+  :global(html[data-motion="off"]) .bubbles i { animation-duration: var(--sdur) !important; }
+  @media (prefers-reduced-motion: reduce) {
+    :global(html:not([data-motion="on"])) .bubbles span,
+    :global(html:not([data-motion="on"])) .bubbles i {
+      animation-duration: var(--dur) !important;
+      animation-iteration-count: infinite !important;
+      animation-play-state: paused !important;
+    }
+    :global(html:not([data-motion="on"])) .bubbles i { animation-duration: var(--sdur) !important; }
+  }
 </style>

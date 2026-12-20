@@ -135,9 +135,19 @@ export function mountWater(canvas: HTMLCanvasElement) {
   const uRip = gl.getUniformLocation(prog, "u_rip");
   const uCount = gl.getUniformLocation(prog, "u_count");
 
-  const start = performance.now();
-  const now = () => (performance.now() - start) / 1000;
-  const STILL_TIME = 12; // the moment shown when animation is off
+  // The water's own clock, in seconds. It stops while animation is off, so the
+  // picture (ripples included) freezes where it is and carries on from there.
+  const STILL_TIME = 12; // the moment shown if the page loads with animation off
+  let running = motionOn();
+  let base = running ? 0 : STILL_TIME;
+  let since = performance.now();
+  const now = () => (running ? base + (performance.now() - since) / 1000 : base);
+  const setRunning = (on: boolean) => {
+    if (on === running) return;
+    base = now();
+    since = performance.now();
+    running = on;
+  };
 
   // Water is soft, so it renders at half the CSS resolution whatever the screen's
   // pixel density, and lower still if the machine can't keep up (see loop).
@@ -177,9 +187,8 @@ export function mountWater(canvas: HTMLCanvasElement) {
   host.addEventListener("pointerdown", (e) => addRipple(e, TAP_STRENGTH));
 
   function draw() {
-    const on = motionOn();
-    const t = on ? now() : STILL_TIME;
-    ripples = on ? ripples.filter((r) => t - r.t < (r.s > 1 ? TAP_LIFE : MOVE_LIFE)) : [];
+    const t = now();
+    ripples = ripples.filter((r) => t - r.t < (r.s > 1 ? TAP_LIFE : MOVE_LIFE));
     packed.fill(0);
     ripples.forEach((r, i) => packed.set([r.x, r.y, r.t, r.s], i * 4));
     gl!.uniform2f(uRes, canvas.width, canvas.height);
@@ -229,8 +238,8 @@ export function mountWater(canvas: HTMLCanvasElement) {
   }).observe(canvas);
   document.addEventListener("visibilitychange", wake);
   onMotionChange((on) => {
-    if (on) wake();
-    else draw(); // one still frame
+    setRunning(on);
+    if (on) wake(); // off: the loop stops on the current frame
   });
   if (motionOn()) wake();
   else draw();
