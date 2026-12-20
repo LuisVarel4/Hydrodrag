@@ -3,6 +3,11 @@ import type { Dict } from "./en";
 export const de: Dict = {
   langLabel: "Sprache",
 
+  motion: {
+    label: "Animationen",
+    hint: "Animationen ausschalten für eine leichtere, schnellere Seite",
+  },
+
   meta: {
     title: "Hydrodrag: Sieh, woher dein Wasserwiderstand kommt",
     description:

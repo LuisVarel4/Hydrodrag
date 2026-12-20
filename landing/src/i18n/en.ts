@@ -5,6 +5,11 @@
 export const en = {
   langLabel: "Language",
 
+  motion: {
+    label: "Animations",
+    hint: "Turn the animations off for a lighter, faster page",
+  },
+
   meta: {
     title: "Hydrodrag: see where your drag comes from",
     description:

@@ -1,5 +1,17 @@
 // Underwater background: caustics, light shafts from the surface, and ripples
 // that follow the pointer. One full-screen triangle, one fragment shader.
+//
+// It's the most expensive thing on the page, so it is kept on a budget: a low,
+// fixed resolution that drops further if frames run slow, at most ~60 fps, a few
+// short-lived ripples, and nothing at all while the hero is off screen or the
+// animation switch is off.
+import { motionOn, onMotionChange } from "../motion";
+
+const MAX_RIPPLES = 6;
+const MOVE_LIFE = 1.8; // seconds a ripple from moving the pointer lasts
+const TAP_LIFE = 2.6; // ...and one from a click or tap, which is stronger
+const TAP_STRENGTH = 1.2;
+const MOVE_STRENGTH = 0.45;
 
 const VERT = `
 attribute vec2 a_pos;
@@ -10,7 +22,8 @@ const FRAG = `
 precision highp float;
 uniform vec2 u_res;
 uniform float u_time;
-uniform vec4 u_rip[8]; // x, y (0..1, y up), start time, strength
+uniform vec4 u_rip[${MAX_RIPPLES}]; // x, y (0..1, y up), start time, strength; live ones first
+uniform int u_count;     // how many of u_rip are live
 
 // A caustic network: the zero set of sin(x)+sin(y), domain-warped so the
 // diamond lattice turns into wobbling cells of light.
@@ -30,15 +43,21 @@ void main() {
   // Pointer ripples bend the light (offset the caustic lookup) and add a faint ring.
   vec2 off = vec2(0.0);
   float ring = 0.0;
-  for (int i = 0; i < 8; i++) {
+  for (int i = 0; i < ${MAX_RIPPLES}; i++) {
+    if (i >= u_count) break;
     vec4 r = u_rip[i];
     float age = t - r.z;
-    if (r.w <= 0.0 || age < 0.0 || age > 4.0) continue;
+    float life = r.w > 1.0 ? ${TAP_LIFE.toFixed(2)} : ${MOVE_LIFE.toFixed(2)};
     vec2 d = p - vec2(r.x * aspect, r.y);
     float dist = length(d);
     float front = age * 0.32;
+    // Only a band a few crests wide behind the front moves; outside it, or once
+    // faded, skip the expensive part.
+    if (age < 0.0 || age > life || dist > front + 0.03 || dist < front - 0.3) continue;
     float env = exp(-age * 1.15) * r.w
-      * smoothstep(front + 0.03, front - 0.14, dist)
+      * (1.0 - smoothstep(life * 0.6, life, age))
+      * (1.0 - smoothstep(front - 0.14, front + 0.03, dist))
+      * smoothstep(front - 0.3, front - 0.18, dist)
       * smoothstep(0.0, 0.03, dist);
     float w = sin(dist * 70.0 - age * 9.0) * env;
     off += (d / max(dist, 1e-4)) * w * 0.014;
@@ -114,60 +133,92 @@ export function mountWater(canvas: HTMLCanvasElement) {
   const uRes = gl.getUniformLocation(prog, "u_res");
   const uTime = gl.getUniformLocation(prog, "u_time");
   const uRip = gl.getUniformLocation(prog, "u_rip");
+  const uCount = gl.getUniformLocation(prog, "u_count");
 
-  const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
   const start = performance.now();
   const now = () => (performance.now() - start) / 1000;
+  const STILL_TIME = 12; // the moment shown when animation is off
 
-  // Water is soft, so half resolution is plenty and keeps laptops cool.
+  // Water is soft, so it renders at half the CSS resolution whatever the screen's
+  // pixel density, and lower still if the machine can't keep up (see loop).
+  let scale = 0.5;
   const resize = () => {
     const r = canvas.getBoundingClientRect();
-    const k = Math.min(devicePixelRatio, 1.5) * 0.5;
-    canvas.width = Math.max(1, Math.round(r.width * k));
-    canvas.height = Math.max(1, Math.round(r.height * k));
+    canvas.width = Math.max(1, Math.round(r.width * scale));
+    canvas.height = Math.max(1, Math.round(r.height * scale));
     gl.viewport(0, 0, canvas.width, canvas.height);
-    if (reduceMotion) draw();
+    if (!motionOn()) draw();
   };
 
-  const ripples = new Float32Array(32);
-  let slot = 0;
+  // Live ripples, oldest first. A new one beyond MAX_RIPPLES pushes out the oldest.
+  type Ripple = { x: number; y: number; t: number; s: number };
+  let ripples: Ripple[] = [];
+  const packed = new Float32Array(MAX_RIPPLES * 4);
   const addRipple = (e: PointerEvent, strength: number) => {
+    if (!motionOn()) return;
     const r = canvas.getBoundingClientRect();
     const x = (e.clientX - r.left) / r.width;
     const y = 1 - (e.clientY - r.top) / r.height;
     if (x < 0 || x > 1 || y < 0 || y > 1) return;
-    ripples.set([x, y, now(), strength], slot * 4);
-    slot = (slot + 1) % 8;
+    ripples.push({ x, y, t: now(), s: strength });
+    if (ripples.length > MAX_RIPPLES) ripples.shift();
   };
 
   const host = canvas.parentElement ?? canvas;
   let lx = -1e9, ly = -1e9, lt = 0;
   host.addEventListener("pointermove", (e) => {
     const t = performance.now();
-    if (Math.hypot(e.clientX - lx, e.clientY - ly) > 70 && t - lt > 100) {
-      addRipple(e, 0.45);
+    // About one ripple per 250 ms of movement: enough to trail the pointer.
+    if (t - lt > 250 && Math.hypot(e.clientX - lx, e.clientY - ly) > 80) {
+      addRipple(e, MOVE_STRENGTH);
       lx = e.clientX; ly = e.clientY; lt = t;
     }
   });
-  host.addEventListener("pointerdown", (e) => addRipple(e, 1.2));
+  host.addEventListener("pointerdown", (e) => addRipple(e, TAP_STRENGTH));
 
   function draw() {
+    const on = motionOn();
+    const t = on ? now() : STILL_TIME;
+    ripples = on ? ripples.filter((r) => t - r.t < (r.s > 1 ? TAP_LIFE : MOVE_LIFE)) : [];
+    packed.fill(0);
+    ripples.forEach((r, i) => packed.set([r.x, r.y, r.t, r.s], i * 4));
     gl!.uniform2f(uRes, canvas.width, canvas.height);
-    gl!.uniform1f(uTime, reduceMotion ? 12.0 : now());
-    gl!.uniform4fv(uRip, ripples);
+    gl!.uniform1f(uTime, t);
+    gl!.uniform4fv(uRip, packed);
+    gl!.uniform1i(uCount, ripples.length);
     gl!.drawArrays(gl!.TRIANGLES, 0, 3);
   }
 
+  // Frame budget: at most ~60 fps on fast displays, and if frames still come
+  // slower than ~40 fps, render fewer pixels (down to about a third of CSS size).
+  const MIN_FRAME_MS = 15;
+  let last = 0, slowSum = 0, slowN = 0;
   let visible = true;
   let raf = 0;
-  const loop = () => {
+  const loop = (ts: number) => {
     raf = 0;
-    if (!visible || document.hidden) return;
-    draw();
+    if (!visible || document.hidden || !motionOn()) return;
     raf = requestAnimationFrame(loop);
+    const dt = ts - last;
+    if (last && dt < MIN_FRAME_MS) return;
+    last = ts;
+    if (dt > 0 && dt < 200) {
+      slowSum += dt;
+      if (++slowN === 45) {
+        if (slowSum / slowN > 25 && scale > 0.3) {
+          scale = Math.max(0.3, scale * 0.78);
+          resize();
+        }
+        slowSum = slowN = 0;
+      }
+    }
+    draw();
   };
   const wake = () => {
-    if (!reduceMotion && visible && !document.hidden && !raf) loop();
+    if (motionOn() && visible && !document.hidden && !raf) {
+      last = 0;
+      raf = requestAnimationFrame(loop);
+    }
   };
 
   new ResizeObserver(resize).observe(canvas);
@@ -177,6 +228,10 @@ export function mountWater(canvas: HTMLCanvasElement) {
     wake();
   }).observe(canvas);
   document.addEventListener("visibilitychange", wake);
-  if (reduceMotion) draw();
-  else wake();
+  onMotionChange((on) => {
+    if (on) wake();
+    else draw(); // one still frame
+  });
+  if (motionOn()) wake();
+  else draw();
 }

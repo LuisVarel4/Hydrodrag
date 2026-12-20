@@ -3,6 +3,7 @@ import "@fontsource-variable/bricolage-grotesque";
 import "@fontsource-variable/jetbrains-mono";
 import "../styles/global.css";
 import { DEFAULT_LANG, LANG_STORAGE_KEY, LOCALES, localePath, type Lang, type SitePath } from "../i18n";
+import { MOTION_STORAGE_KEY } from "../motion";
 
 interface Props {
   title: string;
@@ -23,6 +24,23 @@ const redirect = { locales: LOCALES, fallback: DEFAULT_LANG, key: LANG_STORAGE_K
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
+    {/*
+      Animation switch, decided before anything paints: the visitor's saved
+      choice; otherwise off for Data Saver, a 2G connection or reduced motion.
+    */}
+    <script define:vars={{ motionKey: MOTION_STORAGE_KEY }}>
+      (function () {
+        var m = null;
+        try { m = localStorage.getItem(motionKey); } catch (e) {}
+        if (m !== "on" && m !== "off") {
+          var c = navigator.connection;
+          var light = c && (c.saveData || /2g$/.test(c.effectiveType || ""));
+          var still = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
+          m = light || still ? "off" : "on";
+        }
+        document.documentElement.dataset.motion = m;
+      })();
+    </script>
     {/*
       On an English URL, go to the saved language, or else the browser's, if it's
       one we have. Runs before anything paints. A URL with a language prefix is

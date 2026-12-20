@@ -1,0 +1,66 @@
+---
+// The animation switch. Its look follows <html data-motion>, which Base.astro
+// sets before paint, so it's right from the first frame.
+import { useT, type Lang } from "../i18n";
+
+interface Props {
+  lang: Lang;
+}
+const t = useT(Astro.props.lang).motion;
+---
+
+<button type="button" class="motion-toggle" role="switch" aria-checked="true" aria-label={t.label} title={t.hint}>
+  <span class="track" aria-hidden="true"><span class="knob"></span></span>
+  <span class="label">{t.label}</span>
+</button>
+
+<style>
+  .motion-toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: 9px;
+    padding: 6px 12px 6px 7px;
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    border-radius: 999px;
+    background: none;
+    color: var(--muted);
+    font: 15px/1 var(--body);
+    cursor: pointer;
+    transition: color 0.2s, border-color 0.2s;
+  }
+  .motion-toggle:hover { color: var(--ink); border-color: var(--accent); }
+  .motion-toggle:focus-visible { outline: 2px solid var(--mint); outline-offset: 3px; }
+  .track {
+    position: relative;
+    width: 30px;
+    height: 18px;
+    border-radius: 9px;
+    background: var(--accent);
+    transition: background 0.2s;
+  }
+  .knob {
+    position: absolute;
+    top: 3px;
+    left: 15px;
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    background: #02131d;
+    transition: left 0.2s;
+  }
+  :global(html[data-motion="off"]) .track { background: rgba(255, 255, 255, 0.18); }
+  :global(html[data-motion="off"]) .knob { left: 3px; background: var(--muted); }
+  @media (max-width: 560px) {
+    .label { display: none; }
+    .motion-toggle { padding: 6px 7px; }
+  }
+</style>
+
+<script>
+  import { motionOn, onMotionChange, setMotion } from "../motion";
+  const buttons = document.querySelectorAll<HTMLButtonElement>("button.motion-toggle");
+  const sync = () => buttons.forEach((b) => b.setAttribute("aria-checked", String(motionOn())));
+  buttons.forEach((b) => b.addEventListener("click", () => setMotion(!motionOn())));
+  onMotionChange(sync);
+  sync();
+</script>

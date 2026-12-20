@@ -275,8 +275,17 @@ const labels = [
 </style>
 
 <script>
-  // SMIL animations ignore prefers-reduced-motion, so pause them by hand.
-  if (matchMedia("(prefers-reduced-motion: reduce)").matches) {
-    document.querySelectorAll<SVGSVGElement>("svg.scene").forEach((s) => s.pauseAnimations());
-  }
+  // SMIL animations ignore CSS, so pause them by hand: when the animation switch
+  // is off, and while the scene is scrolled out of view (they cost CPU even then).
+  import { motionOn, onMotionChange } from "../motion";
+  document.querySelectorAll<SVGSVGElement>("svg.scene").forEach((scene) => {
+    let inView = true;
+    const apply = () => (motionOn() && inView ? scene.unpauseAnimations() : scene.pauseAnimations());
+    new IntersectionObserver(([entry]) => {
+      inView = entry.isIntersecting;
+      apply();
+    }).observe(scene);
+    onMotionChange(apply);
+    apply();
+  });
 </script>

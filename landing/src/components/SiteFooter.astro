@@ -1,5 +1,6 @@
 ---
 import LangSwitcher from "./LangSwitcher.astro";
+import MotionToggle from "./MotionToggle.astro";
 import { localePath, useT, type Lang, type SitePath } from "../i18n";
 import { REPO_URL } from "../site";
 
@@ -19,6 +20,7 @@ const t = useT(lang);
       <a href={localePath(lang, "/term-and-conditions")} aria-current={path === "/term-and-conditions" ? "page" : undefined}>{t.footer.terms}</a>
       <a href={localePath(lang, "/license")} aria-current={path === "/license" ? "page" : undefined}>{t.footer.license}</a>
       <a href={REPO_URL}>{t.footer.source}</a>
+      <MotionToggle lang={lang} />
       <LangSwitcher lang={lang} path={path} up />
     </nav>
   </div>
