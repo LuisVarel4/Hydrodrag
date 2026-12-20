@@ -1,0 +1,85 @@
+---
+// A depth gauge pinned to the right edge: scrolling down the page is a dive.
+const ticks = Array.from({ length: 7 }, (_, i) => i * 0.5);
+---
+
+<div class="gauge" aria-hidden="true">
+  <div class="track">
+    {ticks.map((t) => (
+      <span class="tick" style={`top:${(t / 3) * 100}%`}>{t.toFixed(1)}</span>
+    ))}
+    <div class="marker"><b>0.0 m</b></div>
+  </div>
+</div>
+
+<style>
+  .gauge {
+    position: fixed;
+    right: 46px;
+    top: 50%;
+    transform: translateY(-50%);
+    height: min(44vh, 420px);
+    z-index: 20;
+    pointer-events: none;
+    --p: 0;
+  }
+  .track { position: relative; height: 100%; width: 1px; background: rgba(191, 233, 255, 0.22); }
+  .tick {
+    position: absolute;
+    left: 12px;
+    transform: translateY(-50%);
+    font: 10px/1 var(--mono);
+    color: rgba(191, 233, 255, 0.35);
+  }
+  .tick::after {
+    content: "";
+    position: absolute;
+    left: -12px;
+    top: 50%;
+    width: 7px;
+    height: 1px;
+    background: rgba(191, 233, 255, 0.3);
+  }
+  .marker {
+    position: absolute;
+    top: calc(var(--p) * 100%);
+    right: -4px;
+    width: 9px;
+    height: 9px;
+    margin-top: -4.5px;
+    border-radius: 50%;
+    background: var(--accent);
+    box-shadow: 0 0 0 4px rgba(90, 200, 250, 0.18), 0 0 18px rgba(90, 200, 250, 0.6);
+  }
+  .marker b {
+    position: absolute;
+    right: 18px;
+    top: 50%;
+    transform: translateY(-50%);
+    font: 600 11px/1 var(--mono);
+    color: var(--accent);
+    white-space: nowrap;
+    background: rgba(4, 18, 28, 0.8);
+    padding: 4px 6px;
+    border-radius: 4px;
+  }
+  @media (max-width: 1240px) { .gauge { display: none; } }
+</style>
+
+<script>
+  const gauge = document.querySelector<HTMLElement>(".gauge");
+  const label = gauge?.querySelector("b");
+  if (gauge && label) {
+    let queued = false;
+    const update = () => {
+      queued = false;
+      const max = document.documentElement.scrollHeight - innerHeight;
+      const p = max > 0 ? Math.min(1, Math.max(0, scrollY / max)) : 0;
+      gauge.style.setProperty("--p", p.toFixed(4));
+      label.textContent = `${(p * 3).toFixed(1)} m`;
+    };
+    addEventListener("scroll", () => { if (!queued) { queued = true; requestAnimationFrame(update); } }, { passive: true });
+    addEventListener("resize", update);
+    update();
+  }
+</script>

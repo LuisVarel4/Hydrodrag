@@ -1,0 +1,275 @@
+---
+// A swimmer in tight streamline, seen from the side, with flow lines that part
+// around the body and wobble in the wake behind the feet. All geometry is
+// computed here at build time; the browser only runs the SVG animations.
+
+type Pt = [number, number];
+const CY = 160;     // body axis
+const X0 = -180;    // shift the drawing so the swimmer is centred in the 1600-wide viewBox
+
+// Outline, prone with the back up: top chain from toes to fingertips, then the
+// underside back to the toes. Proportions follow a 1.85 m swimmer.
+const topChain: Pt[] = [
+  [625, 163], [645, 157], [675, 151], [700, 150], [740, 140], [780, 145], [815, 151],
+  [860, 146], [905, 140], [940, 127], [975, 138], [1020, 134], [1070, 127], [1105, 126],
+  [1135, 136], [1180, 141], [1235, 146], [1285, 150], [1325, 154], [1345, 158],
+];
+const bottomChain: Pt[] = [
+  [1345, 158], [1325, 163], [1285, 166], [1240, 169], [1215, 173], [1200, 186],
+  [1178, 194], [1155, 186], [1125, 192], [1090, 204], [1045, 206], [1005, 196],
+  [970, 190], [945, 192], [900, 186], [850, 180], [815, 176], [775, 173], [730, 170],
+  [690, 168], [655, 167], [625, 163],
+];
+const shift = ([x, y]: Pt): Pt => [x + X0, y];
+const top = topChain.map(shift);
+const bottom = bottomChain.map(shift);
+const TOES = top[0][0];
+
+const f = (n: number) => n.toFixed(1);
+
+/** Catmull-Rom spline through the points, as cubic Bezier segments. */
+function spline(pts: Pt[], closed: boolean): string {
+  const n = pts.length;
+  const at = (i: number): Pt =>
+    closed ? pts[(i + n) % n] : pts[Math.min(Math.max(i, 0), n - 1)];
+  let d = `M${f(pts[0][0])} ${f(pts[0][1])}`;
+  const last = closed ? n : n - 1;
+  for (let i = 0; i < last; i++) {
+    const [p0, p1, p2, p3] = [at(i - 1), at(i), at(i + 1), at(i + 2)];
+    const c1: Pt = [p1[0] + (p2[0] - p0[0]) / 6, p1[1] + (p2[1] - p0[1]) / 6];
+    const c2: Pt = [p2[0] - (p3[0] - p1[0]) / 6, p2[1] - (p3[1] - p1[1]) / 6];
+    d += ` C${f(c1[0])} ${f(c1[1])} ${f(c2[0])} ${f(c2[1])} ${f(p2[0])} ${f(p2[1])}`;
+  }
+  return closed ? d + " Z" : d;
+}
+
+// The visible body is drawn from three parts so it reads as a person: torso and
+// legs, the head tucked under the arms, and the arms stretched forward. The
+// chains above stay as the overall envelope the flow lines bend around.
+const trunkTop: Pt[] = [
+  [625, 163], [645, 157], [675, 151], [700, 150], [740, 142], [780, 146], [815, 151],
+  [860, 147], [905, 141], [940, 131], [975, 139], [1020, 135], [1070, 129], [1105, 130], [1132, 141],
+];
+const trunkBottom: Pt[] = [
+  [1148, 162], [1142, 184], [1095, 201], [1045, 204], [1005, 195], [970, 190], [945, 191],
+  [900, 186], [850, 180], [815, 176], [775, 173], [730, 170], [690, 168], [655, 167],
+];
+const armTop: Pt[] = [[1095, 133], [1180, 140], [1260, 147], [1330, 153], [1348, 157]];
+const armBottom: Pt[] = [[1330, 162], [1260, 160], [1180, 157], [1100, 156]];
+const parts = [
+  spline([...trunkTop, ...trunkBottom].map(shift), true),
+  spline([...armTop, ...armBottom].map(shift), true),
+];
+const head = { cx: 1163 + X0, cy: 172, rx: 31, ry: 24 };
+const headEl = `<ellipse cx="${head.cx}" cy="${head.cy}" rx="${head.rx}" ry="${head.ry}" transform="rotate(-8 ${head.cx} ${head.cy})"/>`;
+const shapes = parts.map((d) => `<path d="${d}"/>`).join("") + headEl;
+
+// Half-thickness of the body above and below the axis at a given x.
+function interp(chain: Pt[], x: number): number | null {
+  for (let i = 0; i < chain.length - 1; i++) {
+    const [x1, y1] = chain[i];
+    const [x2, y2] = chain[i + 1];
+    if (x >= x1 && x <= x2) return y1 + ((y2 - y1) * (x - x1)) / (x2 - x1);
+  }
+  return null;
+}
+const bottomAsc = [...bottom].reverse();
+const envTop = (x: number) => { const y = interp(top, x); return y == null ? 0 : CY - y; };
+const envBottom = (x: number) => { const y = interp(bottomAsc, x); return y == null ? 0 : y - CY; };
+const smooth = (fn: (x: number) => number, x: number, sigma = 48) => {
+  let a = 0, w = 0;
+  for (let d = -3 * sigma; d <= 3 * sigma; d += 6) {
+    const k = Math.exp(-0.5 * (d / sigma) ** 2);
+    a += k * fn(x + d);
+    w += k;
+  }
+  return a / w;
+};
+
+let seed = 11;
+const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+
+interface Line {
+  d: string[]; dash: number; gap: number; dur: number; begin: number;
+  width: number; opacity: number; wavy: boolean;
+}
+const lines: Line[] = [];
+for (const y0 of [18, 44, 72, 98, 120, 202, 224, 250, 276, 302]) {
+  const above = y0 < CY;
+  const a = Math.abs(y0 - CY);
+  const k = Math.min(1, Math.exp(-(a - 38) / 95)); // far lines bend less
+  const env = above ? envTop : envBottom;
+  const near = 1 - Math.min(1, (a - 38) / 110);    // 1 next to the body, 0 far away
+  const wavy = a < 95;
+  const variants = (wavy ? [0, 1, 2] : [0]).map((v) => {
+    const pts: Pt[] = [];
+    for (let x = -40; x <= 1640; x += 20) {
+      let y = y0 + (above ? -1 : 1) * smooth(env, x) * k;
+      const behind = TOES - x;
+      if (wavy && behind > 0) {
+        const amp = 8 * (1 - a / 95) * Math.min(1, behind / 220);
+        y += amp * Math.sin(x * 0.03 + v * 2.094 + y0);
+      }
+      pts.push([x, y]);
+    }
+    return spline(pts, false);
+  });
+  // Two dash layers per streamline so the flow reads as continuous.
+  for (const layer of [0, 1]) {
+    const dash = layer ? 14 + rnd() * 30 : 40 + rnd() * 90;
+    const gap = layer ? 120 + rnd() * 200 : 80 + rnd() * 160;
+    const speed = 230 + 170 * near; // flow speeds up as it passes the body
+    lines.push({
+      d: variants, dash, gap,
+      dur: (dash + gap) / speed,
+      begin: -rnd() * 4,
+      width: layer ? 1 : 1.2 + rnd() * 0.8,
+      opacity: (layer ? 0.2 : 0.26) + 0.3 * near,
+      wavy,
+    });
+  }
+}
+
+// Drifting specks in the water, all moving with the flow (right to left).
+const specks = Array.from({ length: 34 }, () => ({
+  y: 8 + rnd() * 304,
+  r: 0.6 + rnd() * 1.6,
+  dur: 7 + rnd() * 9,
+  delay: -rnd() * 16,
+  o: 0.15 + rnd() * 0.35,
+}));
+
+// Hot spots match what the app shows for this pose: chest and head take the
+// flow head-on, the fingertips stagnate, knees and heels add a little.
+const hot = [
+  { x: 1005, y: 190, r: 44, g: "sw-hot-red" },
+  { x: 910, y: 204, r: 54, g: "sw-hot-orange" },
+  { x: 1165, y: 158, r: 22, g: "sw-hot-orange" },
+  { x: 635, y: 176, r: 34, g: "sw-hot-teal" },
+  { x: 755, y: 134, r: 30, g: "sw-hot-teal" },
+  { x: 500, y: 152, r: 26, g: "sw-hot-teal" },
+];
+
+// Labels from the app for this pose at 2.0 m/s.
+const labels = [
+  { x: 910, y: 205, lx: 850, ly: 262, text: "#1 Torso 15.4 N" },
+  { x: 1003, y: 192, lx: 1040, ly: 244, text: "#2 Head 15.0 N" },
+];
+---
+
+<svg
+  class="scene"
+  viewBox="165 40 1280 240"
+  preserveAspectRatio="xMidYMid slice"
+  role="img"
+  aria-label="A swimmer gliding in streamline. Flow lines part around the body; the chest and head glow hottest."
+>
+  <defs>
+    <linearGradient id="sw-base" gradientUnits="userSpaceOnUse" x1={TOES} y1="0" x2={TOES + 720} y2="0">
+      <stop offset="0" stop-color="#1a4fa8" />
+      <stop offset="1" stop-color="#2b6cc6" />
+    </linearGradient>
+    <radialGradient id="sw-hot-red">
+      <stop offset="0" stop-color="#e0331f" stop-opacity=".95" />
+      <stop offset=".35" stop-color="#f6a12b" stop-opacity=".85" />
+      <stop offset=".7" stop-color="#3cc9a0" stop-opacity=".45" />
+      <stop offset="1" stop-color="#3cc9a0" stop-opacity="0" />
+    </radialGradient>
+    <radialGradient id="sw-hot-orange">
+      <stop offset="0" stop-color="#f6a12b" stop-opacity=".9" />
+      <stop offset=".5" stop-color="#3cc9a0" stop-opacity=".5" />
+      <stop offset="1" stop-color="#3cc9a0" stop-opacity="0" />
+    </radialGradient>
+    <radialGradient id="sw-hot-teal">
+      <stop offset="0" stop-color="#3cc9a0" stop-opacity=".7" />
+      <stop offset="1" stop-color="#3cc9a0" stop-opacity="0" />
+    </radialGradient>
+    <linearGradient id="sw-shade" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#e8f4fb" stop-opacity=".28" />
+      <stop offset=".45" stop-color="#e8f4fb" stop-opacity="0" />
+      <stop offset="1" stop-color="#01080d" stop-opacity=".35" />
+    </linearGradient>
+    <clipPath id="sw-clip" set:html={shapes} />
+    <filter id="sw-glow" x="-10%" y="-60%" width="120%" height="220%">
+      <feGaussianBlur stdDeviation="10" />
+    </filter>
+  </defs>
+
+  <g class="specks">
+    {specks.map((s) => (
+      <circle
+        cx="1650" cy={f(s.y)} r={f(s.r)} fill="#bfe9ff" opacity={s.o.toFixed(2)}
+        style={`animation-duration:${s.dur.toFixed(1)}s;animation-delay:${s.delay.toFixed(1)}s`}
+      />
+    ))}
+  </g>
+
+  <g class="flow" fill="none" stroke="#bfe9ff" stroke-linecap="round">
+    {lines.map((l) => (
+      <path d={l.d[0]} stroke-width={l.width.toFixed(2)} stroke-opacity={l.opacity.toFixed(2)}
+            stroke-dasharray={`${f(l.dash)} ${f(l.gap)}`}>
+        <animate attributeName="stroke-dashoffset" from="0" to={f(l.dash + l.gap)}
+                 dur={`${l.dur.toFixed(2)}s`} begin={`${l.begin.toFixed(2)}s`} repeatCount="indefinite" />
+        {l.wavy && (
+          <animate attributeName="d" values={[...l.d, l.d[0]].join(";")} dur="2.8s" repeatCount="indefinite" />
+        )}
+      </path>
+    ))}
+  </g>
+
+  <g class="swimmer">
+    <g fill="#5ac8fa" opacity=".22" filter="url(#sw-glow)" set:html={shapes} />
+    <g clip-path="url(#sw-clip)">
+      <rect x={TOES - 10} y="110" width="740" height="110" fill="url(#sw-base)" />
+      {hot.map((h, i) => (
+        <circle class="hot" cx={h.x} cy={h.y} r={h.r} fill={`url(#${h.g})`} style={`animation-delay:${-i * 0.7}s`} />
+      ))}
+      <rect x={TOES - 10} y="120" width="740" height="90" fill="url(#sw-shade)" />
+    </g>
+  </g>
+
+  <g class="labels">
+    {labels.map((l) => (
+      <g>
+        <line x1={l.x} y1={l.y} x2={l.lx} y2={l.ly - 12} stroke="#e8f4fb" stroke-opacity=".45" />
+        <circle cx={l.x} cy={l.y} r="3" fill="#e8f4fb" />
+        <rect x={l.lx - 6} y={l.ly - 13} width={l.text.length * 8.6 + 12} height="22" rx="4" fill="#04121c" fill-opacity=".72" />
+        <text x={l.lx} y={l.ly + 3}>{l.text}</text>
+      </g>
+    ))}
+  </g>
+</svg>
+
+<style>
+  .scene {
+    display: block;
+    width: 100%;
+    height: clamp(120px, 19vw, 300px);
+    overflow: visible;
+  }
+  .specks circle { animation: drift linear infinite; }
+  @keyframes drift { to { transform: translateX(-1750px); } }
+  .swimmer {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: glide 5.5s ease-in-out infinite;
+  }
+  @keyframes glide {
+    0%, 100% { transform: translateY(0) rotate(0deg); }
+    50% { transform: translateY(-5px) rotate(-0.35deg); }
+  }
+  .hot { animation: breathe 3.2s ease-in-out infinite; }
+  @keyframes breathe { 50% { opacity: 0.72; } }
+  .labels text {
+    font: 500 14px var(--mono);
+    fill: #e8f4fb;
+  }
+  .labels { animation: glide 5.5s ease-in-out infinite; transform-box: view-box; }
+</style>
+
+<script>
+  // SMIL animations ignore prefers-reduced-motion, so pause them by hand.
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    document.querySelectorAll<SVGSVGElement>("svg.scene").forEach((s) => s.pauseAnimations());
+  }
+</script>

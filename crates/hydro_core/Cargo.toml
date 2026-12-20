@@ -1,0 +1,11 @@
+[package]
+name = "hydro_core"
+description = "Swimmer body model and real-time hydrodynamic drag estimate"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+glam.workspace = true
+serde.workspace = true
+serde_json.workspace = true

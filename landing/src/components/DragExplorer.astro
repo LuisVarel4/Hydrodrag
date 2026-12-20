@@ -1,0 +1,240 @@
+---
+// Interactive comparison of the app's presets, from real model output
+// (crates/hydro_core/examples/export_curves.rs -> src/data/drag-curves.json).
+import data from "../data/drag-curves.json";
+
+const SHOW = [
+  "Tight streamline",
+  "Streamline at surface",
+  "Streamline, head up",
+  "Arms at sides",
+  "Loose streamline",
+  "Freestyle glide (one arm)",
+  "Streamline, knees bent",
+];
+const LABELS: Record<string, string> = {
+  "Streamline, head up": "Streamline, head up 35°",
+  "Streamline at surface": "Streamline at the surface",
+};
+const presets = SHOW.map((name) => data.presets.find((p) => p.name === name)!).filter(Boolean);
+const speeds = data.speeds_mps;
+const i0 = speeds.indexOf(2.0);
+const ref = presets[0];
+const tpose = data.presets.find((p) => p.name === "T-pose");
+
+const payload = {
+  speeds,
+  presets: presets.map((p) => ({
+    name: LABELS[p.name] ?? p.name,
+    description: p.description,
+    drag: p.drag_n,
+    form: p.pressure_n,
+    wave: p.wave_n,
+    friction: p.friction_n,
+  })),
+};
+
+// Initial render at 2.0 m/s so the chart works without JavaScript.
+const max0 = Math.max(...presets.map((p) => p.drag_n[i0])) * 1.04;
+const pct = (v: number) => `${((v / max0) * 100).toFixed(2)}%`;
+const tposeRatio = tpose ? (tpose.drag_n[i0] / ref.drag_n[i0]).toFixed(1) : null;
+---
+
+<div class="explorer">
+  <div class="controls">
+    <label for="speed" class="eyebrow">Glide speed</label>
+    <div class="readout">
+      <output id="speed-out" class="big">2.00</output><span class="unit">m/s</span>
+      <span class="pace mono" id="pace-out">pace 0:50.0 /100 m</span>
+    </div>
+    <input id="speed" type="range" min="0" max={speeds.length - 1} step="1" value={i0} aria-describedby="pace-out" />
+    <div class="scale mono"><span>{speeds[0].toFixed(1)}</span><span>{speeds[speeds.length - 1].toFixed(1)} m/s</span></div>
+
+    <dl class="legend">
+      <div><dt><i style="background:var(--form)"></i>Form</dt><dd>pressure on surfaces facing the flow</dd></div>
+      <div><dt><i style="background:var(--wave)"></i>Wave</dt><dd>energy lost making waves near the surface</dd></div>
+      <div><dt><i style="background:var(--friction)"></i>Friction</dt><dd>water dragging along the skin</dd></div>
+    </dl>
+  </div>
+
+  <ol class="rows" id="rows">
+    {presets.map((p, i) => (
+      <li class:list={["row", { ref: i === 0 }]} data-i={i} title={p.description}>
+        <span class="name">{LABELS[p.name] ?? p.name}</span>
+        <span class="bar">
+          <span class="seg form" style={`width:${pct(p.pressure_n[i0])}`}></span>
+          <span class="seg wave" style={`width:${pct(p.wave_n[i0])}`}></span>
+          <span class="seg friction" style={`width:${pct(p.friction_n[i0])}`}></span>
+        </span>
+        <span class="val mono"><b>{p.drag_n[i0].toFixed(1)}</b> N</span>
+        <span class="delta mono">
+          {i === 0 ? "reference" : `+${((p.drag_n[i0] / ref.drag_n[i0] - 1) * 100).toFixed(0)}%`}
+        </span>
+      </li>
+    ))}
+  </ol>
+</div>
+
+<p class="foot muted">
+  Model output for a {data.body.height_m} m, {data.body.mass_kg} kg swimmer, passive glide. Hover a row for the pose.
+  {tposeRatio && <> A T-pose would cost <b class="hot">{tposeRatio}×</b> a tight streamline, so it's left off the chart.</>}
+</p>
+
+<script type="application/json" id="drag-data" set:html={JSON.stringify(payload)} />
+
+<style>
+  .explorer {
+    display: grid;
+    grid-template-columns: 300px 1fr;
+    gap: clamp(32px, 6vw, 80px);
+    align-items: start;
+  }
+  .controls { position: sticky; top: 40px; display: grid; gap: 10px; }
+  .readout { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+  .big {
+    font: 700 clamp(56px, 6vw, 76px)/1 var(--display);
+    letter-spacing: -0.04em;
+    font-variant-numeric: tabular-nums;
+    background: linear-gradient(180deg, var(--ink), var(--accent));
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+  .unit { font: 600 20px var(--display); color: var(--muted); }
+  .pace { flex-basis: 100%; color: var(--muted); font-size: 13px; }
+  .scale { display: flex; justify-content: space-between; font-size: 11.5px; color: var(--muted); }
+
+  input[type="range"] {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 100%;
+    height: 28px;
+    margin: 6px 0 0;
+    background: transparent;
+    cursor: pointer;
+  }
+  input[type="range"]::-webkit-slider-runnable-track {
+    height: 6px;
+    border-radius: 3px;
+    background: linear-gradient(90deg, #1a4fa8, var(--wave), #f6a12b, #e0331f);
+  }
+  input[type="range"]::-moz-range-track {
+    height: 6px;
+    border-radius: 3px;
+    background: linear-gradient(90deg, #1a4fa8, var(--wave), #f6a12b, #e0331f);
+  }
+  input[type="range"]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    width: 24px;
+    height: 24px;
+    margin-top: -9px;
+    border-radius: 50%;
+    background: var(--ink);
+    border: 5px solid var(--bg);
+    box-shadow: 0 0 0 2px var(--accent), 0 0 20px rgba(90, 200, 250, 0.6);
+  }
+  input[type="range"]::-moz-range-thumb {
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+    background: var(--ink);
+    border: 5px solid var(--bg);
+    box-shadow: 0 0 0 2px var(--accent), 0 0 20px rgba(90, 200, 250, 0.6);
+  }
+  input[type="range"]:focus-visible { outline: 2px solid var(--mint); outline-offset: 4px; border-radius: 6px; }
+
+  .legend { margin: 26px 0 0; display: grid; gap: 10px; }
+  .legend div { display: grid; gap: 1px; }
+  .legend dt { font-weight: 600; font-size: 15px; display: flex; align-items: center; gap: 8px; }
+  .legend dt i { width: 10px; height: 10px; border-radius: 2px; }
+  .legend dd { margin: 0 0 0 18px; color: var(--muted); font-size: 14px; }
+
+  .rows { list-style: none; margin: 0; padding: 0; }
+  .row {
+    display: grid;
+    grid-template-columns: minmax(150px, 220px) 1fr 82px 78px;
+    align-items: center;
+    gap: 16px;
+    padding: 16px 0;
+    border-bottom: 1px solid var(--line);
+    transition: background 0.2s ease;
+  }
+  .row:first-child { border-top: 1px solid var(--line); }
+  .row:hover { background: linear-gradient(90deg, rgba(90, 200, 250, 0.06), transparent); }
+  .name { font-size: 15.5px; }
+  .row.ref .name { color: var(--accent); font-weight: 600; }
+  .bar {
+    position: relative;
+    display: flex;
+    height: 14px;
+    border-radius: 7px;
+    overflow: hidden;
+    background: rgba(255, 255, 255, 0.04);
+  }
+  .seg { height: 100%; transition: width 0.45s cubic-bezier(0.2, 0.8, 0.2, 1); }
+  .seg.form { background: var(--form); }
+  .seg.wave { background: var(--wave); }
+  .seg.friction { background: var(--friction); }
+  .bar::after {
+    /* water running along the bar */
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(90deg, transparent 0 40%, rgba(255, 255, 255, 0.28) 50%, transparent 60% 100%) 0 0 / 220% 100%;
+    animation: stream 3.4s linear infinite;
+    mix-blend-mode: overlay;
+  }
+  @keyframes stream { from { background-position: 160% 0; } to { background-position: -60% 0; } }
+  .val { text-align: right; font-size: 14px; color: var(--muted); }
+  .val b { color: var(--ink); font-weight: 600; font-size: 15.5px; }
+  .delta { text-align: right; font-size: 13px; color: var(--hot); }
+  .row.ref .delta { color: var(--muted); }
+
+  .foot { margin: 28px 0 0; font-size: 14.5px; max-width: 60em; }
+  .hot { color: var(--hot); }
+
+  @media (max-width: 900px) {
+    .explorer { grid-template-columns: 1fr; }
+    .controls { position: static; }
+    .row { grid-template-columns: 1fr 70px 64px; row-gap: 8px; }
+    .bar { grid-column: 1 / -1; grid-row: 2; }
+  }
+</style>
+
+<script>
+  interface Preset { name: string; description: string; drag: number[]; form: number[]; wave: number[]; friction: number[] }
+  const data = JSON.parse(document.getElementById("drag-data")!.textContent!) as {
+    speeds: number[];
+    presets: Preset[];
+  };
+  const input = document.getElementById("speed") as HTMLInputElement;
+  const speedOut = document.getElementById("speed-out")!;
+  const paceOut = document.getElementById("pace-out")!;
+  const rows = [...document.querySelectorAll<HTMLElement>("#rows .row")];
+
+  const pace = (v: number) => {
+    const s = 100 / v;
+    return `pace ${Math.floor(s / 60)}:${(s % 60).toFixed(1).padStart(4, "0")} /100 m`;
+  };
+
+  function render() {
+    const i = Number(input.value);
+    const v = data.speeds[i];
+    speedOut.textContent = v.toFixed(2);
+    paceOut.textContent = pace(v);
+    const max = Math.max(...data.presets.map((p) => p.drag[i])) * 1.04;
+    const ref = data.presets[0].drag[i];
+    rows.forEach((row, k) => {
+      const p = data.presets[k];
+      const [form, wave, friction] = row.querySelectorAll<HTMLElement>(".seg");
+      form.style.width = `${(p.form[i] / max) * 100}%`;
+      wave.style.width = `${(p.wave[i] / max) * 100}%`;
+      friction.style.width = `${(p.friction[i] / max) * 100}%`;
+      row.querySelector(".val b")!.textContent = p.drag[i].toFixed(1);
+      row.title = `${p.description}\n${p.drag[i].toFixed(1)} N at ${v.toFixed(2)} m/s, about ${Math.round(p.drag[i] * v)} W to hold it`;
+      if (k > 0) row.querySelector(".delta")!.textContent = `+${((p.drag[i] / ref - 1) * 100).toFixed(0)}%`;
+    });
+  }
+  input.addEventListener("input", render);
+  render();
+</script>
