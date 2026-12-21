@@ -18,7 +18,7 @@ export const es: Dict = {
     home: "Inicio de Hydrodrag",
     app: "La app",
     explore: "Compara posturas",
-    strokes: "Brazadas",
+    video: "Demo",
     model: "El modelo",
     contact: "Contacto",
     github: "GitHub",
@@ -85,58 +85,11 @@ export const es: Dict = {
     lede: "Los mismos números que calcula la app. Mueve la velocidad y mira cómo la resistencia crece más o menos con su cuadrado.",
   },
 
-  strokes: {
-    eyebrow: "Ciclos de brazada",
-    title: "Dónde está la resistencia y dónde el empuje.",
-    lede: "La app ahora anima brazadas completas y calcula la resistencia y la propulsión en cada momento del ciclo. Elige una y síguela.",
-    picker: "Estilo",
-    figureAria: "Vista lateral de un nadador ({name}) a lo largo de un ciclo de brazada.",
-    chartAria:
-      "Resistencia y propulsión a lo largo de un ciclo ({name}). Resistencia media {drag} N, propulsión media {prop} N. La resistencia llega a su máximo, {peak} N, al {at} del ciclo.",
-    rate: "{n} ciclos/min",
-    drag: "Resistencia",
-    propulsion: "Propulsión",
-    meanDrag: "Resistencia media",
-    meanPropulsion: "Propulsión media",
-    cycleMean: "media del ciclo",
-    left: "Brazo y pierna izquierdos",
-    right: "Brazo y pierna derechos",
-    phase: "Posición en el ciclo",
-    cycleAxis: "un ciclo completo",
-    play: "Reproducir",
-    pause: "Pausa",
-    speed: "Velocidad de reproducción",
-    footHtml:
-      "<b>Una estimación, no una medición.</b> Las fuerzas son cuasiestacionarias: cada instante se calcula como si el cuerpo se quedara quieto en esa forma, avanzando a la velocidad de nado. Así se ve en qué parte de la brazada aparecen la resistencia y el empuje, pero los totales no están calibrados, de modo que las dos medias no tienen por qué igualarse.",
-    items: {
-      Freestyle: {
-        name: "Crol",
-        description: "Agarre con codo alto, patada de seis tiempos y respiración a la izquierda en cada ciclo.",
-      },
-      Backstroke: {
-        name: "Espalda",
-        description: "Recobro con el brazo extendido, tracción lateral con el codo flexionado, patada de seis tiempos y mucho rolido.",
-      },
-      Breaststroke: {
-        name: "Braza",
-        description: "Barrido hacia fuera, barrido hacia dentro con respiración, brazos disparados al frente, patada de látigo y deslizamiento.",
-      },
-      Butterfly: {
-        name: "Mariposa",
-        description: "Los dos brazos a la vez, tracción en ojo de cerradura, recobro bajo y abierto, dos patadas de delfín y una respiración por ciclo.",
-      },
-      "Underwater dolphin kick": {
-        name: "Patada de delfín subacuática",
-        description: "Streamline a 0,8 m con una ondulación del pecho a los pies, unas dos patadas por segundo.",
-      },
-    } as Record<string, { name: string; description: string }>,
-  },
-
   video: {
     eyebrow: "Mírala en marcha",
     title: "Menos de un minuto en la app.",
-    lede: "Brazadas en tiempo real, la cámara girando alrededor del nadador y la resistencia de cada parte del cuerpo mientras cambia. Nada está acelerado.",
-    alt: "Grabación de pantalla de Hydrodrag: un nadador 3D hace ciclos de crol, mariposa, braza y espalda mientras el cuerpo se colorea según la resistencia y las gráficas se actualizan.",
+    lede: "Posturas congeladas vistas desde todos los lados, con la resistencia de cada parte del cuerpo. Al mover el control de profundidad aparece la resistencia de ola cuando el nadador llega a la superficie. Al final, un vistazo rápido a las brazadas animadas.",
+    alt: "Grabación de pantalla de Hydrodrag: un nadador 3D en posición de streamline, con la cabeza levantada, en T y deslizando con un brazo, visto desde varios ángulos y coloreado según la resistencia, seguido de clips cortos de crol y mariposa.",
     caption: "Grabado en Hydrodrag v0.2.0 en Windows. Sin sonido.",
   },
 

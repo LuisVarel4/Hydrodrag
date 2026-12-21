@@ -18,7 +18,7 @@ export const it: Dict = {
     home: "Home di Hydrodrag",
     app: "L'app",
     explore: "Confronta le posizioni",
-    strokes: "Stili",
+    video: "Demo",
     model: "Il modello",
     contact: "Contatti",
     github: "GitHub",
@@ -85,58 +85,11 @@ export const it: Dict = {
     lede: "Gli stessi numeri che calcola l'app. Sposta la velocità e guarda la resistenza crescere circa con il suo quadrato.",
   },
 
-  strokes: {
-    eyebrow: "Cicli di bracciata",
-    title: "Dove nasce la resistenza, e dove la spinta.",
-    lede: "Ora l'app anima bracciate complete e calcola resistenza e propulsione in ogni momento del ciclo. Scegline una e seguila.",
-    picker: "Stile",
-    figureAria: "Vista laterale di un nuotatore ({name}) lungo un ciclo di bracciata completo.",
-    chartAria:
-      "Resistenza e propulsione lungo un ciclo ({name}). Resistenza media {drag} N, propulsione media {prop} N. La resistenza tocca il massimo, {peak} N, al {at} del ciclo.",
-    rate: "{n} cicli/min",
-    drag: "Resistenza",
-    propulsion: "Propulsione",
-    meanDrag: "Resistenza media",
-    meanPropulsion: "Propulsione media",
-    cycleMean: "media del ciclo",
-    left: "Braccio e gamba sinistri",
-    right: "Braccio e gamba destri",
-    phase: "Posizione nel ciclo",
-    cycleAxis: "un ciclo completo",
-    play: "Riproduci",
-    pause: "Pausa",
-    speed: "Velocità di riproduzione",
-    footHtml:
-      "<b>Una stima, non una misura.</b> Le forze sono quasi stazionarie: ogni istante è calcolato come se il corpo restasse fermo in quella forma, alla velocità di nuoto. Così si vede in quale punto della bracciata nascono resistenza e spinta, ma i totali non sono calibrati, quindi le due medie non devono per forza pareggiarsi.",
-    items: {
-      Freestyle: {
-        name: "Stile libero",
-        description: "Presa a gomito alto, battuta a sei tempi, respirazione a sinistra a ogni ciclo.",
-      },
-      Backstroke: {
-        name: "Dorso",
-        description: "Recupero a braccio teso, trazione laterale a braccio piegato, battuta a sei tempi e rollio marcato.",
-      },
-      Breaststroke: {
-        name: "Rana",
-        description: "Divaricata, chiusura con respirazione, braccia lanciate in avanti, calciata a frusta, scivolata.",
-      },
-      Butterfly: {
-        name: "Farfalla",
-        description: "Braccia insieme, trazione a buco di serratura, recupero basso e largo, due gambate a delfino e una respirazione per ciclo.",
-      },
-      "Underwater dolphin kick": {
-        name: "Subacquea a delfino",
-        description: "Posizione idrodinamica a 0,8 m con un'onda del corpo dal petto alle punte dei piedi, circa due gambate al secondo.",
-      },
-    } as Record<string, { name: string; description: string }>,
-  },
-
   video: {
     eyebrow: "Guardala in azione",
     title: "Meno di un minuto nell'app.",
-    lede: "Bracciate in tempo reale, la telecamera che gira intorno al nuotatore e la resistenza di ogni parte del corpo mentre cambia. Niente è accelerato.",
-    alt: "Registrazione dello schermo di Hydrodrag: un nuotatore 3D esegue cicli di stile libero, delfino, rana e dorso mentre il corpo è colorato in base alla resistenza e i grafici si aggiornano.",
+    lede: "Posizioni ferme viste da ogni lato, con la resistenza di ogni parte del corpo. Spostando il cursore della profondità compare la resistenza d'onda quando il nuotatore arriva in superficie. Alla fine, uno sguardo veloce alle bracciate animate.",
+    alt: "Registrazione dello schermo di Hydrodrag: un nuotatore 3D in streamline, a testa alta, a T e in scivolata con un braccio, visto da diverse angolazioni e colorato in base alla resistenza, seguito da brevi clip di stile libero e delfino.",
     caption: "Registrato con Hydrodrag v0.2.0 su Windows. Senza audio.",
   },
 

@@ -8,7 +8,6 @@ import Bubbles from "../components/Bubbles.astro";
 import DepthGauge from "../components/DepthGauge.astro";
 import AppShot from "../components/AppShot.astro";
 import DragExplorer from "../components/DragExplorer.astro";
-import StrokeDemo from "../components/StrokeDemo.astro";
 import AppVideo from "../components/AppVideo.astro";
 import LangSwitcher from "../components/LangSwitcher.astro";
 import MotionToggle from "../components/MotionToggle.astro";
@@ -114,7 +113,7 @@ const download = (
           <div class="links">
             <a href="#app">{t.nav.app}</a>
             <a href="#explore">{t.nav.explore}</a>
-            <a href="#strokes">{t.nav.strokes}</a>
+            <a href="#video">{t.nav.video}</a>
             <a href="#model">{t.nav.model}</a>
             <a href="#contact">{t.nav.contact}</a>
             <a href={REPO_URL}>{t.nav.github}</a>
@@ -219,17 +218,6 @@ const download = (
           <p class="lede">{t.explore.lede}</p>
         </div>
         <DragExplorer lang={lang} />
-      </div>
-    </section>
-
-    <section class="section" id="strokes">
-      <div class="wrap">
-        <div class="section-head">
-          <p class="eyebrow">{t.strokes.eyebrow}</p>
-          <h2>{t.strokes.title}</h2>
-          <p class="lede">{t.strokes.lede}</p>
-        </div>
-        <StrokeDemo lang={lang} />
       </div>
     </section>
 

@@ -20,7 +20,7 @@ export const en = {
     home: "Hydrodrag home",
     app: "The app",
     explore: "Compare poses",
-    strokes: "Strokes",
+    video: "Demo",
     model: "The model",
     contact: "Contact",
     github: "GitHub",
@@ -88,62 +88,11 @@ export const en = {
     lede: "The same numbers the app computes. Slide the speed and watch drag grow with roughly the square of it.",
   },
 
-  strokes: {
-    eyebrow: "Stroke cycles",
-    title: "Where the drag is, and where the thrust is.",
-    lede: "The app now animates whole strokes and works out drag and propulsion at every moment of the cycle. Pick one and follow it through.",
-    picker: "Stroke",
-    // {name} is the stroke's name.
-    figureAria: "Side view of a swimmer doing {name}, through one stroke cycle.",
-    // {name}, {drag}, {prop}, {peak} and {at} are filled in by the page.
-    chartAria:
-      "Drag and propulsion through one {name} cycle. Mean drag {drag} N, mean propulsion {prop} N. Drag peaks at {peak} N, {at} of the way through.",
-    // {n} is the stroke rate.
-    rate: "{n} cycles/min",
-    drag: "Drag",
-    propulsion: "Propulsion",
-    meanDrag: "Mean drag",
-    meanPropulsion: "Mean propulsion",
-    cycleMean: "cycle mean",
-    left: "Left arm and leg",
-    right: "Right arm and leg",
-    phase: "Position in the cycle",
-    cycleAxis: "one full cycle",
-    play: "Play",
-    pause: "Pause",
-    speed: "Playback speed",
-    footHtml:
-      "<b>An estimate, not a measurement.</b> The forces are quasi-steady: each moment is worked out as if the body were held in that shape at the swim speed. That shows where in the stroke drag and thrust happen, but the totals aren't calibrated, so the two means needn't balance.",
-    // Keyed by the stroke name in strokes.json. A missing entry falls back to the JSON's English.
-    items: {
-      Freestyle: {
-        name: "Freestyle",
-        description: "High-elbow catch, six-beat kick, breathing to the left every cycle.",
-      },
-      Backstroke: {
-        name: "Backstroke",
-        description: "Straight-arm recovery, bent-arm pull to the side, six-beat kick and a strong roll.",
-      },
-      Breaststroke: {
-        name: "Breaststroke",
-        description: "Outsweep, insweep with a breath, arms shoot forward, whip kick, glide.",
-      },
-      Butterfly: {
-        name: "Butterfly",
-        description: "Both arms together, keyhole pull, low wide recovery, two dolphin kicks and a breath every cycle.",
-      },
-      "Underwater dolphin kick": {
-        name: "Underwater dolphin kick",
-        description: "Streamline at 0.8 m with a body wave from chest to toes, about two kicks a second.",
-      },
-    } as Record<string, { name: string; description: string }>,
-  },
-
   video: {
     eyebrow: "See it running",
     title: "Under a minute in the app.",
-    lede: "Strokes playing in real time, the camera moving around the swimmer, and the drag on every part of the body as it changes. Nothing here is sped up.",
-    alt: "Screen recording of Hydrodrag: a 3D swimmer goes through freestyle, butterfly, breaststroke and backstroke cycles while the body is colored by drag and the charts update.",
+    lede: "Frozen poses seen from every side, with the drag on each part of the body. Drag the depth slider and wave drag appears as the swimmer reaches the surface. At the end, a quick look at the animated strokes.",
+    alt: "Screen recording of Hydrodrag: a 3D swimmer held in a streamline, head-up, T-pose and one-arm glide position, seen from several angles and colored by drag, then short freestyle and butterfly clips.",
     caption: "Recorded in Hydrodrag v0.2.0 on Windows. No sound.",
   },
 

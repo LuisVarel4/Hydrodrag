@@ -18,7 +18,7 @@ export const fr: Dict = {
     home: "Accueil Hydrodrag",
     app: "L'application",
     explore: "Comparer les positions",
-    strokes: "Nages",
+    video: "Démo",
     model: "Le modèle",
     contact: "Contact",
     github: "GitHub",
@@ -85,58 +85,11 @@ export const fr: Dict = {
     lede: "Les mêmes chiffres que ceux de l'application. Faites varier la vitesse et voyez la traînée croître à peu près avec son carré.",
   },
 
-  strokes: {
-    eyebrow: "Cycles de nage",
-    title: "Où naît la traînée, et où naît la poussée.",
-    lede: "L'application anime désormais des nages complètes et calcule la traînée et la propulsion à chaque instant du cycle. Choisissez une nage et suivez-la.",
-    picker: "Nage",
-    figureAria: "Vue de profil d'un nageur ({name}) sur un cycle de nage complet.",
-    chartAria:
-      "Traînée et propulsion sur un cycle ({name}). Traînée moyenne {drag} N, propulsion moyenne {prop} N. La traînée culmine à {peak} N, à {at} du cycle.",
-    rate: "{n} cycles/min",
-    drag: "Traînée",
-    propulsion: "Propulsion",
-    meanDrag: "Traînée moyenne",
-    meanPropulsion: "Propulsion moyenne",
-    cycleMean: "moyenne du cycle",
-    left: "Bras et jambe gauches",
-    right: "Bras et jambe droits",
-    phase: "Position dans le cycle",
-    cycleAxis: "un cycle complet",
-    play: "Lecture",
-    pause: "Pause",
-    speed: "Vitesse de lecture",
-    footHtml:
-      "<b>Une estimation, pas une mesure.</b> Les forces sont quasi stationnaires : chaque instant est calculé comme si le corps restait figé dans cette forme, à la vitesse de nage. On voit ainsi où la traînée et la poussée apparaissent dans le mouvement, mais les totaux ne sont pas calibrés, et les deux moyennes n'ont donc pas à s'équilibrer.",
-    items: {
-      Freestyle: {
-        name: "Crawl",
-        description: "Appui coude haut, battements à six temps, respiration à gauche à chaque cycle.",
-      },
-      Backstroke: {
-        name: "Dos",
-        description: "Retour bras tendu, traction latérale bras fléchi, battements à six temps et forte rotation.",
-      },
-      Breaststroke: {
-        name: "Brasse",
-        description: "Écartement, rapprochement avec respiration, bras lancés vers l'avant, ciseau en fouet, glisse.",
-      },
-      Butterfly: {
-        name: "Papillon",
-        description: "Les deux bras ensemble, traction en trou de serrure, retour bas et large, deux ondulations et une respiration par cycle.",
-      },
-      "Underwater dolphin kick": {
-        name: "Ondulations sous l'eau",
-        description: "Position hydrodynamique à 0,8 m, avec une ondulation de la poitrine aux orteils, environ deux battements par seconde.",
-      },
-    } as Record<string, { name: string; description: string }>,
-  },
-
   video: {
     eyebrow: "En action",
     title: "Moins d'une minute dans l'app.",
-    lede: "Des nages en temps réel, la caméra qui tourne autour du nageur et la traînée de chaque partie du corps qui évolue. Rien n'est accéléré.",
-    alt: "Enregistrement d'écran de Hydrodrag : un nageur 3D enchaîne des cycles de crawl, papillon, brasse et dos, le corps coloré selon la traînée et les graphiques mis à jour.",
+    lede: "Des positions figées vues sous tous les angles, avec la traînée de chaque partie du corps. En déplaçant le curseur de profondeur, la traînée de vague apparaît quand le nageur atteint la surface. À la fin, un aperçu rapide des nages animées.",
+    alt: "Enregistrement d'écran de Hydrodrag : un nageur 3D en streamline, tête relevée, en T et en glisse sur un bras, vu sous plusieurs angles et coloré selon la traînée, suivi de courts extraits de crawl et de papillon.",
     caption: "Enregistré avec Hydrodrag v0.2.0 sous Windows. Sans son.",
   },
 

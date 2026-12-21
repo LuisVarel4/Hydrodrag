@@ -22,7 +22,7 @@ Out of scope for v2: full CFD, swimmer-specific motion capture, multiplayer or c
 | S5 keyframe editing, save/share | Done | Sliders write a keyframe at the playhead; add/delete/drag keyframes on the timeline; strokes saved as JSON in `<config>/Hydrodrag/strokes`, copy/paste JSON |
 | S6 hand lift, added mass, free speed | Done | `Dynamics` in `drag.rs`; free speed integrates `m·dv/dt = F` until the cycle repeats |
 | S7 compare strokes | Done in the app | Pin a cycle as reference: its net-drag curve is overlaid and every average shows the difference |
-| S7 landing demo | Done | "Stroke cycles" section: `landing/src/components/StrokeDemo.astro`, data in `landing/src/data/strokes.json` from `cargo run -p hydro_core --release --example strokes -- json` (rerun after changing presets) |
+| S7 landing demo | Removed | The animated "Stroke cycles" section was taken off the landing (it did not reflect the app); a screen-recorded demo video (`landing/src/components/AppVideo.astro`, `landing/public/demo.mp4`) shows poses first and strokes briefly. `cargo run -p hydro_core --release --example strokes -- json` still prints the cycle data |
 | P1–P4 | Done (P3 untested on a Mac) | `packaging/linux`, `packaging/macos`, workflows, landing OS detection |
 | P5 signing | Not started | Needs certificates |
 

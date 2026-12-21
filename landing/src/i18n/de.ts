@@ -18,7 +18,7 @@ export const de: Dict = {
     home: "Hydrodrag Startseite",
     app: "Die App",
     explore: "Haltungen vergleichen",
-    strokes: "Schwimmarten",
+    video: "Demo",
     model: "Das Modell",
     contact: "Kontakt",
     github: "GitHub",
@@ -85,58 +85,11 @@ export const de: Dict = {
     lede: "Dieselben Zahlen, die die App berechnet. Verschieb die Geschwindigkeit und sieh, wie der Widerstand ungefähr mit ihrem Quadrat wächst.",
   },
 
-  strokes: {
-    eyebrow: "Zugzyklen",
-    title: "Wo der Widerstand entsteht und wo der Vortrieb.",
-    lede: "Die App animiert jetzt ganze Schwimmzüge und berechnet Widerstand und Vortrieb in jedem Moment des Zyklus. Wähl eine Schwimmart und verfolge sie.",
-    picker: "Schwimmart",
-    figureAria: "Seitenansicht eines Schwimmers ({name}) über einen ganzen Zugzyklus.",
-    chartAria:
-      "Widerstand und Vortrieb über einen Zyklus ({name}). Mittlerer Widerstand {drag} N, mittlerer Vortrieb {prop} N. Der Widerstand erreicht sein Maximum von {peak} N bei {at} des Zyklus.",
-    rate: "{n} Zyklen/min",
-    drag: "Widerstand",
-    propulsion: "Vortrieb",
-    meanDrag: "Mittlerer Widerstand",
-    meanPropulsion: "Mittlerer Vortrieb",
-    cycleMean: "Mittel über den Zyklus",
-    left: "Linker Arm und linkes Bein",
-    right: "Rechter Arm und rechtes Bein",
-    phase: "Position im Zyklus",
-    cycleAxis: "ein ganzer Zyklus",
-    play: "Abspielen",
-    pause: "Pause",
-    speed: "Abspielgeschwindigkeit",
-    footHtml:
-      "<b>Eine Schätzung, keine Messung.</b> Die Kräfte sind quasistationär: Jeder Moment wird so berechnet, als würde der Körper in dieser Form mit Schwimmgeschwindigkeit durchs Wasser gleiten. So sieht man, wo im Zug Widerstand und Vortrieb entstehen, aber die Summen sind nicht kalibriert, deshalb müssen sich die beiden Mittelwerte nicht ausgleichen.",
-    items: {
-      Freestyle: {
-        name: "Kraul",
-        description: "Wasserfassen mit hohem Ellbogen, Sechser-Beinschlag, Atmung nach links in jedem Zyklus.",
-      },
-      Backstroke: {
-        name: "Rücken",
-        description: "Rückholphase mit gestrecktem Arm, Zug mit gebeugtem Arm seitlich, Sechser-Beinschlag und kräftige Rollbewegung.",
-      },
-      Breaststroke: {
-        name: "Brust",
-        description: "Außenzug, Innenzug mit Atmung, Arme schnellen nach vorn, Peitschenschlag, Gleitphase.",
-      },
-      Butterfly: {
-        name: "Delfin",
-        description: "Beide Arme gleichzeitig, Schlüssellochzug, flache, weite Rückholphase, zwei Delfinkicks und eine Atmung pro Zyklus.",
-      },
-      "Underwater dolphin kick": {
-        name: "Unterwasser-Delfinkick",
-        description: "Stromlinie in 0,8 m Tiefe mit einer Körperwelle von der Brust bis zu den Zehen, etwa zwei Kicks pro Sekunde.",
-      },
-    } as Record<string, { name: string; description: string }>,
-  },
-
   video: {
     eyebrow: "In Aktion",
     title: "Knapp eine Minute in der App.",
-    lede: "Schwimmzüge in Echtzeit, die Kamera kreist um den Schwimmer, und der Widerstand jedes Körperteils ändert sich mit. Nichts ist beschleunigt.",
-    alt: "Bildschirmaufnahme von Hydrodrag: Ein 3D-Schwimmer durchläuft Kraul-, Schmetterlings-, Brust- und Rückenzyklen, der Körper ist nach Widerstand eingefärbt und die Diagramme aktualisieren sich.",
+    lede: "Eingefrorene Haltungen von allen Seiten, mit dem Widerstand jedes Körperteils. Zieh den Tiefenregler, und Wellenwiderstand entsteht, sobald der Schwimmer die Oberfläche erreicht. Zum Schluss ein kurzer Blick auf die animierten Schwimmzüge.",
+    alt: "Bildschirmaufnahme von Hydrodrag: Ein 3D-Schwimmer in Streamline, mit gehobenem Kopf, in T-Haltung und im einarmigen Gleiten, aus mehreren Blickwinkeln und nach Widerstand eingefärbt, danach kurze Kraul- und Schmetterlingsclips.",
     caption: "Aufgenommen mit Hydrodrag v0.2.0 unter Windows. Ohne Ton.",
   },
 
