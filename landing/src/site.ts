@@ -6,8 +6,23 @@ import { resolve } from "node:path";
 export const REPO: string = import.meta.env.PUBLIC_GITHUB_REPO || "LuisVarel4/Hydrodrag";
 export const REPO_URL = `https://github.com/${REPO}`;
 export const RELEASES_URL = `${REPO_URL}/releases`;
-export const INSTALLER_URL = `${RELEASES_URL}/latest/download/hydrodrag-setup-windows-x64.exe`;
-export const ZIP_URL = `${RELEASES_URL}/latest/download/hydrodrag-windows-x64.zip`;
+/** A file from the newest release. GitHub redirects this to the latest tag's asset. */
+export const latestDownload = (asset: string) => `${RELEASES_URL}/latest/download/${asset}`;
+
+/** The desktop systems Hydrodrag ships for, in the order the page lists them. */
+export const OSES = ["windows", "linux", "macos"] as const;
+export type Os = (typeof OSES)[number];
+export const OS_NAMES: Record<Os, string> = { windows: "Windows", linux: "Linux", macos: "macOS" };
+
+/**
+ * Release file names, fixed by .github/workflows/release.yml. `main` is what the
+ * big button downloads; `alt` is the other format, if there is one.
+ */
+export const ASSETS = {
+  windows: { main: "hydrodrag-setup-windows-x64.exe", alt: "hydrodrag-windows-x64.zip" },
+  linux: { main: "hydrodrag-linux-x86_64.AppImage", alt: "hydrodrag-linux-x64.tar.gz" },
+  macos: { main: "hydrodrag-macos-universal.dmg", alt: null },
+} as const satisfies Record<Os, { main: string; alt: string | null }>;
 
 export const CONTACT = {
   // Split so the address isn't sitting in the HTML for scrapers; joined by a script.

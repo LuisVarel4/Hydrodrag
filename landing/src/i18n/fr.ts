@@ -11,13 +11,14 @@ export const fr: Dict = {
   meta: {
     title: "Hydrodrag : voyez d'où vient votre traînée",
     description:
-      "Application de bureau gratuite pour nageurs : placez un corps 3D dans l'eau et voyez, en direct, quelles parties du corps créent le plus de traînée.",
+      "Application gratuite pour nageurs, sous Windows, Linux et macOS : placez un corps 3D dans l'eau et voyez, en direct, quelles parties du corps créent le plus de traînée.",
   },
 
   nav: {
     home: "Accueil Hydrodrag",
     app: "L'application",
     explore: "Comparer les positions",
+    strokes: "Nages",
     model: "Le modèle",
     contact: "Contact",
     github: "GitHub",
@@ -27,9 +28,8 @@ export const fr: Dict = {
     eyebrow: "Gratuit · code sur GitHub · pour nageurs et entraîneurs",
     titleHtml: "Voyez d'où vient votre <em>traînée</em>.",
     lede: "Placez un corps 3D dans l'eau, réglez la vitesse et la profondeur, et une carte thermique en direct montre quelles parties de vous vous freinent le plus. Bougez une articulation et les chiffres changent aussitôt.",
-    download: "Télécharger pour Windows",
+    downloadAny: "Obtenir l'application de bureau",
     source: "Voir le code source",
-    platforms: "Windows 10/11 · Linux et macOS à venir",
     hint: "touchez l'eau",
   },
 
@@ -85,6 +85,53 @@ export const fr: Dict = {
     lede: "Les mêmes chiffres que ceux de l'application. Faites varier la vitesse et voyez la traînée croître à peu près avec son carré.",
   },
 
+  strokes: {
+    eyebrow: "Cycles de nage",
+    title: "Où naît la traînée, et où naît la poussée.",
+    lede: "L'application anime désormais des nages complètes et calcule la traînée et la propulsion à chaque instant du cycle. Choisissez une nage et suivez-la.",
+    picker: "Nage",
+    figureAria: "Vue de profil d'un nageur ({name}) sur un cycle de nage complet.",
+    chartAria:
+      "Traînée et propulsion sur un cycle ({name}). Traînée moyenne {drag} N, propulsion moyenne {prop} N. La traînée culmine à {peak} N, à {at} du cycle.",
+    rate: "{n} cycles/min",
+    drag: "Traînée",
+    propulsion: "Propulsion",
+    meanDrag: "Traînée moyenne",
+    meanPropulsion: "Propulsion moyenne",
+    cycleMean: "moyenne du cycle",
+    left: "Bras et jambe gauches",
+    right: "Bras et jambe droits",
+    phase: "Position dans le cycle",
+    cycleAxis: "un cycle complet",
+    play: "Lecture",
+    pause: "Pause",
+    speed: "Vitesse de lecture",
+    footHtml:
+      "<b>Une estimation, pas une mesure.</b> Les forces sont quasi stationnaires : chaque instant est calculé comme si le corps restait figé dans cette forme, à la vitesse de nage. On voit ainsi où la traînée et la poussée apparaissent dans le mouvement, mais les totaux ne sont pas calibrés, et les deux moyennes n'ont donc pas à s'équilibrer.",
+    items: {
+      Freestyle: {
+        name: "Crawl",
+        description: "Appui coude haut, battements à six temps, respiration à gauche à chaque cycle.",
+      },
+      Backstroke: {
+        name: "Dos",
+        description: "Retour bras tendu, traction latérale bras fléchi, battements à six temps et forte rotation.",
+      },
+      Breaststroke: {
+        name: "Brasse",
+        description: "Écartement, rapprochement avec respiration, bras lancés vers l'avant, ciseau en fouet, glisse.",
+      },
+      Butterfly: {
+        name: "Papillon",
+        description: "Les deux bras ensemble, traction en trou de serrure, retour bas et large, deux ondulations et une respiration par cycle.",
+      },
+      "Underwater dolphin kick": {
+        name: "Ondulations sous l'eau",
+        description: "Position hydrodynamique à 0,8 m, avec une ondulation de la poitrine aux orteils, environ deux battements par seconde.",
+      },
+    } as Record<string, { name: string; description: string }>,
+  },
+
   model: {
     eyebrow: "Le modèle",
     title: "Assez rapide pour suivre vos mains.",
@@ -100,26 +147,64 @@ export const fr: Dict = {
     calibrationText: (newtons: string) =>
       `Une position profilée serrée à 2 m/s donne ${newtons} N, dans la plage publiée de 50 à 80 N de traînée passive chez les nageurs d'élite.`,
     limitsHtml:
-      "<b>Limites honnêtes.</b> Ce n'est pas de la CFD. Les valeurs absolues sont des estimations ; le modèle est conçu pour comparer une position à une autre. La propulsion active et les cycles de nage animés sont prévus.",
+      "<b>Limites honnêtes.</b> Ce n'est pas de la CFD. Les valeurs absolues sont des estimations ; le modèle est conçu pour comparer une position à une autre. Les cycles de nage animés, propulsion comprise, sont eux aussi des estimations quasi stationnaires.",
     tech: "Écrit en Rust avec le moteur Bevy. Un seul programme, environ 60 i/s sur une carte graphique intégrée.",
   },
 
   download: {
     version: (v: string) => `Version ${v}`,
     latest: "Dernière version",
-    system: "Windows 10/11, 64 bits",
     title: "Téléchargez Hydrodrag.",
-    lede: "Gratuit pour un usage personnel, en club ou à l'école. S'installe pour votre utilisateur uniquement : pas de droits administrateur, pas de compte.",
-    installer: "Télécharger l'installateur",
-    zip: ".zip portable",
-    stepsHtml: [
-      "Lancez <code>hydrodrag-setup-windows-x64.exe</code>.",
-      "Si Windows SmartScreen indique ne pas reconnaître l'application (elle n'est pas encore signée), cliquez sur <b>Informations complémentaires</b> puis sur <b>Exécuter quand même</b>.",
-      "Ouvrez Hydrodrag depuis le menu Démarrer, le raccourci du bureau ou en cherchant <b>Hydrodrag</b> dans la recherche Windows.",
-    ],
-    windows: "Windows",
-    linuxSoon: "Linux · bientôt",
-    macSoon: "macOS · bientôt",
+    lede: "Gratuit pour un usage personnel, en club ou à l'école. Pas de droits administrateur, pas de compte, et tout fonctionne hors ligne.",
+    forOs: (os: string) => `Télécharger pour ${os}`,
+    systems: {
+      windows: "Windows 10/11, 64 bits",
+      linux: "Linux, 64 bits (x86-64)",
+      macos: "macOS, Apple silicon et Intel",
+      all: "Windows · Linux · macOS",
+    },
+    alt: {
+      windows: ".zip portable",
+      linux: "Archive .tar.gz",
+    },
+    mobileNote:
+      "Hydrodrag est une application de bureau. Ouvrez cette page sur un ordinateur Windows, Linux ou Mac pour l'installer, ou choisissez un fichier ci-dessous.",
+    allTitle: "Tous les téléchargements",
+    formats: {
+      installer: "Installateur (.exe)",
+      zip: "Portable (.zip)",
+      appImage: "AppImage",
+      tarGz: "Archive (.tar.gz)",
+      dmg: "Image disque (.dmg)",
+    },
+    installTitle: "Installation",
+    install: {
+      windows: {
+        title: "Installer sous Windows",
+        stepsHtml: [
+          "Lancez <code>hydrodrag-setup-windows-x64.exe</code>. L'installation se fait pour votre utilisateur uniquement, sans droits administrateur.",
+          "Si Windows SmartScreen indique ne pas reconnaître l'application (elle n'est pas encore signée), cliquez sur <b>Informations complémentaires</b> puis sur <b>Exécuter quand même</b>.",
+          "Ouvrez Hydrodrag depuis le menu Démarrer, le raccourci du bureau ou en cherchant <b>Hydrodrag</b> dans la recherche Windows.",
+          "Vous préférez ne rien installer ? Décompressez <code>hydrodrag-windows-x64.zip</code> où vous voulez et lancez <code>hydrodrag.exe</code>.",
+        ],
+      },
+      linux: {
+        title: "Installer sous Linux",
+        stepsHtml: [
+          "Rendez l'AppImage exécutable : lancez <code>chmod +x hydrodrag-linux-x86_64.AppImage</code>, ou ouvrez les <b>Propriétés</b> du fichier et cochez <b>Autoriser l'exécution du fichier comme un programme</b>.",
+          "Double-cliquez dessus, ou démarrez-le depuis un terminal avec <code>./hydrodrag-linux-x86_64.AppImage</code>. Rien n'est installé : pour retirer Hydrodrag, supprimez le fichier.",
+          "Vous préférez une archive classique ? Décompressez <code>hydrodrag-linux-x64.tar.gz</code> et lancez <code>hydrodrag</code> depuis le dossier.",
+        ],
+      },
+      macos: {
+        title: "Installer sous macOS",
+        stepsHtml: [
+          "Ouvrez <code>hydrodrag-macos-universal.dmg</code> et faites glisser <b>Hydrodrag</b> dans <b>Applications</b>. La même application tourne sur les Mac Apple silicon et Intel.",
+          "L'application n'est pas encore notariée par Apple, donc macOS bloque le premier lancement. Faites un clic droit (ou Contrôle-clic) sur Hydrodrag dans Applications, choisissez <b>Ouvrir</b>, puis <b>Ouvrir</b> à nouveau.",
+          "Pas de bouton Ouvrir (macOS 15 et versions ultérieures) ? Allez dans <b>Réglages Système → Confidentialité et sécurité</b>, faites défiler vers le bas et cliquez sur <b>Ouvrir quand même</b>. Ensuite, elle s'ouvre comme n'importe quelle autre application.",
+        ],
+      },
+    },
     allReleases: "Toutes les versions →",
   },
 
@@ -245,7 +330,7 @@ export const fr: Dict = {
       },
       {
         title: "Téléchargements et mises à jour",
-        html: '<p>Les téléchargements officiels proviennent uniquement de la <a href="{releases}">page des versions sur GitHub</a>, vers laquelle pointent les boutons de ce site. Une copie obtenue ailleurs a pu être modifiée.</p><p>L\'application n\'est pas encore signée, Windows peut donc afficher un avertissement avant de la lancer. Les mises à jour ne sont pas garanties : les fonctionnalités peuvent changer et le projet peut s\'arrêter à tout moment.</p>',
+        html: '<p>Les téléchargements officiels proviennent uniquement de la <a href="{releases}">page des versions sur GitHub</a>, vers laquelle pointent les boutons de ce site. Une copie obtenue ailleurs a pu être modifiée.</p><p>L\'application n\'est pas encore signée, Windows et macOS peuvent donc afficher un avertissement avant de la lancer. Les mises à jour ne sont pas garanties : les fonctionnalités peuvent changer et le projet peut s\'arrêter à tout moment.</p>',
       },
       {
         title: "Vos données",

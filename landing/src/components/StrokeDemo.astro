@@ -1,0 +1,507 @@
+---
+// Animated stroke cycles: a side-view stick figure and the drag and propulsion
+// through one cycle, from the app's model (src/data/strokes.json). The first
+// stroke is drawn here at build time, still, so the section works without
+// JavaScript; the script fetches /strokes.json when the section gets close and
+// animates it.
+import raw from "../data/strokes.json";
+import {
+  CHART,
+  FIGURE,
+  chartArea,
+  chartLine,
+  chartMax,
+  chartX,
+  chartY,
+  compact,
+  pose,
+  segStyle,
+  valueAt,
+  type RawStrokes,
+} from "../scripts/strokes";
+import { num, useT, type Lang } from "../i18n";
+
+interface Props {
+  lang: Lang;
+}
+const { lang } = Astro.props;
+const t = useT(lang).strokes;
+
+const source = raw as RawStrokes;
+const data = compact(source);
+const items = data.strokes.map((s, i) => ({
+  name: t.items[s.key]?.name || s.key,
+  description: t.items[s.key]?.description || source.strokes[i].description,
+}));
+
+const fill = (tpl: string, vars: Record<string, string>) => tpl.replace(/\{(\w+)\}/g, (m, k) => vars[k] ?? m);
+const pct = (p: number) => new Intl.NumberFormat(lang, { style: "percent", maximumFractionDigits: 0 }).format(p);
+const n0 = (v: number) => num(lang, v, 0);
+
+// What the page shows before the script runs: the first stroke at peak propulsion.
+const s = data.strokes[0];
+const pts = pose(s, s.still);
+const max = chartMax(s);
+const peak = s.drag.indexOf(Math.max(...s.drag));
+const chartLabel = fill(t.chartAria, {
+  name: items[0].name,
+  drag: n0(s.meanDrag),
+  prop: n0(s.meanProp),
+  peak: n0(s.drag[peak]),
+  at: pct(peak / s.drag.length),
+});
+const segs = s.order.map((i) => {
+  const st = segStyle(data.segments[i]);
+  const where = st.side === "c" ? "trunk" : st.side === s.near ? "near" : "far";
+  return { i, width: st.width, cls: `seg side-${st.side} ${where}`, x1: pts[4 * i], y1: -pts[4 * i + 1], x2: pts[4 * i + 2], y2: -pts[4 * i + 3] };
+});
+const f1 = (v: number) => v.toFixed(1);
+const top = (v: number) => `${((chartY(v, max) / CHART.h) * 100).toFixed(2)}%`;
+const xNow = chartX(s.still);
+
+// Strings and names the script needs.
+const payload = {
+  lang,
+  names: items.map((i) => i.name),
+  descriptions: items.map((i) => i.description),
+  figureAria: t.figureAria,
+  chartAria: t.chartAria,
+  rate: t.rate,
+  play: t.play,
+  pause: t.pause,
+};
+---
+
+<div class="sd" data-sd>
+  <div class="picker" role="group" aria-label={t.picker} hidden>
+    {items.map((it, i) => (
+      <button type="button" data-stroke={i} aria-pressed={i === 0 ? "true" : "false"}>{it.name}</button>
+    ))}
+  </div>
+
+  <div class="sd-grid">
+    <div class="sd-main">
+      <svg
+        class="figure"
+        viewBox={`${FIGURE.x} ${FIGURE.y} ${FIGURE.w} ${FIGURE.h}`}
+        role="img"
+        aria-label={fill(t.figureAria, { name: items[0].name })}
+      >
+        <defs>
+          <linearGradient id="sd-water" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stop-color="#5ac8fa" stop-opacity="0.16" />
+            <stop offset="1" stop-color="#5ac8fa" stop-opacity="0.02" />
+          </linearGradient>
+        </defs>
+        <rect x={FIGURE.x} y="0" width={FIGURE.w} height={FIGURE.y + FIGURE.h} fill="url(#sd-water)" />
+        <g class="flow" aria-hidden="true">
+          <line x1={FIGURE.x} x2={FIGURE.x + FIGURE.w} y1="28" y2="28" />
+          <line x1={FIGURE.x} x2={FIGURE.x + FIGURE.w} y1="64" y2="64" />
+          <line x1={FIGURE.x} x2={FIGURE.x + FIGURE.w} y1="100" y2="100" />
+        </g>
+        <line class="surface" x1={FIGURE.x} x2={FIGURE.x + FIGURE.w} y1="0" y2="0" />
+        <g class="body">
+          {segs.map((g) => (
+            <line data-i={g.i} class={g.cls} stroke-width={g.width} x1={f1(g.x1)} y1={f1(g.y1)} x2={f1(g.x2)} y2={f1(g.y2)} />
+          ))}
+        </g>
+      </svg>
+
+      <div class="chart">
+        <p class="readout mono" aria-hidden="true">
+          <span class="r-drag"><i></i>{t.drag} <b data-now="drag">{n0(valueAt(s.drag, s.still))}</b> N</span>
+          <span class="r-prop"><i></i>{t.propulsion} <b data-now="prop">{n0(valueAt(s.prop, s.still))}</b> N</span>
+        </p>
+        <div class="plot">
+          <span class="ytick mono" data-tick="1" style={`top:${top(max)}`}>{n0(max)} N</span>
+          <span class="ytick mono" data-tick="0.5" style={`top:${top(max / 2)}`}>{n0(max / 2)}</span>
+          <svg viewBox={`0 0 ${CHART.w} ${CHART.h}`} preserveAspectRatio="none" role="img" aria-label={chartLabel}>
+            <g class="grid">
+              {[0, 0.5, 1].map((f) => (
+                <line data-grid={f} x1="0" x2={CHART.w} y1={f1(chartY(max * f, max))} y2={f1(chartY(max * f, max))} />
+              ))}
+            </g>
+            <path class="area-drag" d={chartArea(s.drag, max)} />
+            <path class="line-drag" d={chartLine(s.drag, max)} />
+            <path class="line-prop" d={chartLine(s.prop, max)} />
+            <line class="mean-drag" x1="0" x2={CHART.w} y1={f1(chartY(s.meanDrag, max))} y2={f1(chartY(s.meanDrag, max))} />
+            <line class="mean-prop" x1="0" x2={CHART.w} y1={f1(chartY(s.meanProp, max))} y2={f1(chartY(s.meanProp, max))} />
+            <line class="playhead" x1={f1(xNow)} x2={f1(xNow)} y1="0" y2={CHART.h} />
+            <path class="dot dot-drag" d={`M${f1(xNow)} ${f1(chartY(valueAt(s.drag, s.still), max))}h0.01`} />
+            <path class="dot dot-prop" d={`M${f1(xNow)} ${f1(chartY(valueAt(s.prop, s.still), max))}h0.01`} />
+          </svg>
+        </div>
+        <div class="xaxis mono" aria-hidden="true"><span>0 %</span><span>{t.cycleAxis}</span><span>100 %</span></div>
+        <input class="scrub" type="range" min="0" max="1000" step="1" value={Math.round(s.still * 1000)} aria-label={t.phase} aria-valuetext={pct(s.still)} hidden />
+        <div class="player" hidden>
+          <button type="button" class="play" aria-pressed="false">
+            <svg viewBox="0 0 16 16" aria-hidden="true"><path class="i-pause" d="M4 3h3v10H4zM9 3h3v10H9z" /><path class="i-play" d="M4 2.5v11l9-5.5z" /></svg>
+            <span>{t.pause}</span>
+          </button>
+          <div class="speeds" role="group" aria-label={t.speed}>
+            {["1", "0.5", "0.25"].map((v, k) => (
+              <button type="button" data-speed={v} aria-pressed={k === 0 ? "true" : "false"}>{["1×", "½×", "¼×"][k]}</button>
+            ))}
+          </div>
+        </div>
+        <ul class="legend mono">
+          <li><i class="k-mean"></i>{t.cycleMean}</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="sd-side">
+      <h3 data-text="name">{items[0].name}</h3>
+      <p class="muted" data-text="description">{items[0].description}</p>
+      <p class="meta mono">
+        <span data-text="rate">{fill(t.rate, { n: n0(s.rate) })}</span> · <span data-text="speed">{num(lang, s.speed, 2)}</span> m/s
+      </p>
+      <dl class="means">
+        <div class="m-drag"><dt class="mono">{t.meanDrag}</dt><dd><b data-text="meanDrag">{n0(s.meanDrag)}</b> N</dd></div>
+        <div class="m-prop"><dt class="mono">{t.meanPropulsion}</dt><dd><b data-text="meanProp">{n0(s.meanProp)}</b> N</dd></div>
+      </dl>
+      <ul class="sides mono">
+        <li><i class="k-left"></i>{t.left}</li>
+        <li><i class="k-right"></i>{t.right}</li>
+      </ul>
+    </div>
+  </div>
+
+  <p class="foot muted" set:html={t.footHtml} />
+  <script type="application/json" data-sd-text set:html={JSON.stringify(payload)} />
+</div>
+
+<style>
+  .sd { display: grid; gap: 28px; }
+  /* The controls stay hidden until the animation data has loaded. */
+  .sd [hidden] { display: none !important; }
+  .picker { display: flex; flex-wrap: wrap; gap: 10px; }
+  .picker button, .speeds button, .play {
+    padding: 9px 16px;
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    border-radius: 999px;
+    background: none;
+    color: var(--muted);
+    font: 600 15px/1 var(--body);
+    cursor: pointer;
+    transition: color 0.2s, border-color 0.2s, background 0.2s;
+  }
+  .picker button:hover, .speeds button:hover, .play:hover { color: var(--ink); border-color: var(--accent); }
+  .picker button[aria-pressed="true"], .speeds button[aria-pressed="true"] {
+    color: #02131d;
+    background: var(--accent);
+    border-color: var(--accent);
+  }
+  .picker button:focus-visible, .speeds button:focus-visible, .play:focus-visible, .scrub:focus-visible {
+    outline: 2px solid var(--mint);
+    outline-offset: 3px;
+  }
+
+  .sd-grid { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); gap: clamp(32px, 5vw, 72px); align-items: start; }
+  .sd-main { display: grid; gap: 22px; min-width: 0; }
+
+  /* ---------- figure ---------- */
+  .figure {
+    display: block;
+    width: 100%;
+    height: auto;
+    border-radius: 16px;
+    background: linear-gradient(180deg, rgba(8, 34, 51, 0.5), rgba(1, 8, 13, 0.4));
+    border: 1px solid var(--line);
+  }
+  .surface { stroke: var(--accent); stroke-opacity: 0.55; stroke-width: 0.8; }
+  .flow line {
+    stroke: #bfe9ff;
+    stroke-opacity: 0.12;
+    stroke-width: 0.6;
+    stroke-dasharray: 10 22;
+    animation: sd-flow 2.4s linear infinite;
+  }
+  .flow line:nth-child(2) { animation-duration: 3.1s; stroke-dasharray: 6 26; }
+  .flow line:nth-child(3) { animation-duration: 3.7s; }
+  /* Water runs past from head to feet. */
+  @keyframes sd-flow { to { stroke-dashoffset: 64; } }
+  .seg { stroke-linecap: round; }
+  .seg.trunk { stroke: var(--ink); stroke-opacity: 0.92; }
+  .seg.side-l { stroke: var(--accent); }
+  .seg.side-r { stroke: #b6a6ff; }
+  .seg.far { stroke-opacity: 0.5; }
+  .seg.near { stroke-opacity: 0.95; }
+
+  /* ---------- chart ---------- */
+  .chart { display: grid; gap: 8px; }
+  .readout { display: flex; flex-wrap: wrap; gap: 6px 22px; margin: 0; font-size: 13px; color: var(--muted); }
+  .readout b { color: var(--ink); font-weight: 600; font-variant-numeric: tabular-nums; display: inline-block; min-width: 3.2em; text-align: right; }
+  .readout i, .legend i, .sides i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 8px; vertical-align: -1px; }
+  .r-drag i, .k-drag { background: var(--hot); }
+  .r-prop i, .k-prop { background: var(--mint); }
+  .plot { position: relative; }
+  .plot svg { display: block; width: 100%; height: clamp(140px, 18vw, 190px); overflow: visible; }
+  .ytick { position: absolute; left: 0; transform: translateY(-120%); font-size: 11px; color: var(--muted); pointer-events: none; }
+  .grid line { stroke: var(--line); stroke-width: 1; vector-effect: non-scaling-stroke; }
+  .area-drag { fill: var(--hot); fill-opacity: 0.1; }
+  .line-drag, .line-prop { fill: none; stroke-width: 2.2; vector-effect: non-scaling-stroke; stroke-linejoin: round; }
+  .line-drag { stroke: var(--hot); }
+  .line-prop { stroke: var(--mint); }
+  .mean-drag, .mean-prop { stroke-width: 1.2; stroke-dasharray: 5 5; vector-effect: non-scaling-stroke; }
+  .mean-drag { stroke: var(--hot); stroke-opacity: 0.7; }
+  .mean-prop { stroke: var(--mint); stroke-opacity: 0.7; }
+  .playhead { stroke: var(--ink); stroke-opacity: 0.5; stroke-width: 1; vector-effect: non-scaling-stroke; }
+  .dot { stroke-width: 9; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+  .dot-drag { stroke: var(--hot); }
+  .dot-prop { stroke: var(--mint); }
+  .xaxis { display: flex; justify-content: space-between; font-size: 11px; color: var(--muted); }
+
+  .scrub {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 100%;
+    height: 22px;
+    margin: 0;
+    background: transparent;
+    cursor: pointer;
+  }
+  .scrub::-webkit-slider-runnable-track { height: 4px; border-radius: 2px; background: rgba(255, 255, 255, 0.12); }
+  .scrub::-moz-range-track { height: 4px; border-radius: 2px; background: rgba(255, 255, 255, 0.12); }
+  .scrub::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    width: 16px;
+    height: 16px;
+    margin-top: -6px;
+    border-radius: 50%;
+    background: var(--ink);
+    box-shadow: 0 0 0 2px var(--accent);
+  }
+  .scrub::-moz-range-thumb { width: 14px; height: 14px; border: 0; border-radius: 50%; background: var(--ink); box-shadow: 0 0 0 2px var(--accent); }
+
+  .player { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+  .play { display: inline-flex; align-items: center; gap: 8px; color: var(--ink); }
+  .play svg { width: 14px; height: 14px; fill: currentColor; }
+  .play .i-play { display: none; }
+  .play[aria-pressed="true"] .i-play { display: inline; }
+  .play[aria-pressed="true"] .i-pause { display: none; }
+  .speeds { display: flex; gap: 6px; }
+  .speeds button { padding: 7px 12px; font-size: 14px; }
+  /* Nothing to play with the animations off; the slider still moves through the cycle. */
+  :global(html[data-motion="off"]) .player { display: none; }
+
+  .legend, .sides { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px 20px; font-size: 12px; color: var(--muted); }
+  .k-mean { background: none !important; border-top: 2px dashed var(--muted); height: 0 !important; width: 16px !important; vertical-align: 3px !important; border-radius: 0 !important; }
+  .k-left { background: var(--accent); }
+  .k-right { background: #b6a6ff; }
+
+  /* ---------- side ---------- */
+  .sd-side { display: grid; gap: 14px; align-content: start; }
+  .sd-side h3 { font-size: clamp(28px, 3vw, 38px); }
+  .sd-side p { margin: 0; }
+  .meta { font-size: 13px; color: var(--muted); }
+  .means { margin: 10px 0 6px; display: grid; gap: 0; }
+  .means div { display: grid; gap: 2px; padding: 14px 0; border-top: 1px solid var(--line); }
+  .means div:last-child { border-bottom: 1px solid var(--line); }
+  .means dt { font-size: 11.5px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); }
+  .means dd { margin: 0; color: var(--muted); font: 600 16px var(--display); }
+  .means b { font: 700 clamp(34px, 3.6vw, 46px)/1.05 var(--display); letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
+  .m-drag b { color: var(--hot); }
+  .m-prop b { color: var(--mint); }
+
+  .foot { margin: 0; font-size: 14.5px; max-width: 60em; }
+  .foot :global(b) { color: var(--ink); font-weight: 600; }
+
+  @media (max-width: 900px) {
+    .sd-grid { grid-template-columns: 1fr; }
+    .sd-side { order: -1; }
+  }
+</style>
+
+<script>
+  import { motionOn, onMotionChange } from "../motion";
+  import {
+    CHART,
+    chartArea,
+    chartLine,
+    chartMax,
+    chartX,
+    chartY,
+    pose,
+    segStyle,
+    valueAt,
+    type Strokes,
+  } from "../scripts/strokes";
+
+  interface Text {
+    lang: string;
+    names: string[];
+    descriptions: string[];
+    figureAria: string;
+    chartAria: string;
+    rate: string;
+    play: string;
+    pause: string;
+  }
+  const MIN_FRAME_MS = 15; // ~60 fps at most
+
+  document.querySelectorAll<HTMLElement>("[data-sd]").forEach((root) => {
+    const text = JSON.parse(root.querySelector("[data-sd-text]")!.textContent!) as Text;
+    const fill = (tpl: string, vars: Record<string, string>) => tpl.replace(/\{(\w+)\}/g, (m, k) => vars[k] ?? m);
+    const n0 = new Intl.NumberFormat(text.lang, { maximumFractionDigits: 0 });
+    const n2 = new Intl.NumberFormat(text.lang, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    const pct = new Intl.NumberFormat(text.lang, { style: "percent", maximumFractionDigits: 0 });
+
+    const $ = <T extends Element = Element>(sel: string) => root.querySelector<T>(sel)!;
+    const figure = $<SVGSVGElement>("svg.figure");
+    const body = $<SVGGElement>(".body");
+    const chart = $<SVGSVGElement>(".plot svg");
+    const scrub = $<HTMLInputElement>(".scrub");
+    const play = $<HTMLButtonElement>(".play");
+    const strokeButtons = [...root.querySelectorAll<HTMLButtonElement>("[data-stroke]")];
+    const speedButtons = [...root.querySelectorAll<HTMLButtonElement>("[data-speed]")];
+    const lines = new Map<number, SVGLineElement>();
+    root.querySelectorAll<SVGLineElement>(".body line").forEach((l) => lines.set(Number(l.dataset.i), l));
+    const set = (el: Element, attrs: Record<string, string | number>) => {
+      for (const k in attrs) el.setAttribute(k, String(attrs[k]));
+    };
+
+    function start(data: Strokes) {
+      let s = data.strokes[0];
+      let max = chartMax(s);
+      let phase = motionOn() ? 0 : s.still;
+      let playing = true;
+      let speed = 1;
+      const pts = new Float32Array(s.frames[0].length);
+
+      function render() {
+        pose(s, phase, pts);
+        for (const [i, l] of lines) {
+          set(l, { x1: pts[4 * i].toFixed(1), y1: (-pts[4 * i + 1]).toFixed(1), x2: pts[4 * i + 2].toFixed(1), y2: (-pts[4 * i + 3]).toFixed(1) });
+        }
+        const x = chartX(phase).toFixed(1);
+        const d = valueAt(s.drag, phase), p = valueAt(s.prop, phase);
+        set($(".playhead"), { x1: x, x2: x });
+        $(".dot-drag").setAttribute("d", `M${x} ${chartY(d, max).toFixed(1)}h0.01`);
+        $(".dot-prop").setAttribute("d", `M${x} ${chartY(p, max).toFixed(1)}h0.01`);
+        $("[data-now=drag]").textContent = n0.format(d);
+        $("[data-now=prop]").textContent = n0.format(p);
+        // Don't move the slider under the visitor's hand (or their screen reader).
+        if (document.activeElement !== scrub) {
+          scrub.value = String(Math.round(phase * 1000));
+          scrub.setAttribute("aria-valuetext", pct.format(phase));
+        }
+      }
+
+      function select(k: number) {
+        s = data.strokes[k];
+        max = chartMax(s);
+        if (!(playing && motionOn())) phase = s.still;
+        strokeButtons.forEach((b, i) => b.setAttribute("aria-pressed", String(i === k)));
+        // Far-side limbs first, then the trunk, then the near side on top.
+        for (const i of s.order) {
+          const l = lines.get(i)!;
+          const side = segStyle(data.segments[i]).side;
+          l.setAttribute("class", `seg side-${side} ${side === "c" ? "trunk" : side === s.near ? "near" : "far"}`);
+          body.appendChild(l);
+        }
+        const name = text.names[k];
+        $("[data-text=name]").textContent = name;
+        $("[data-text=description]").textContent = text.descriptions[k];
+        $("[data-text=rate]").textContent = fill(text.rate, { n: n0.format(s.rate) });
+        $("[data-text=speed]").textContent = n2.format(s.speed);
+        $("[data-text=meanDrag]").textContent = n0.format(s.meanDrag);
+        $("[data-text=meanProp]").textContent = n0.format(s.meanProp);
+        figure.setAttribute("aria-label", fill(text.figureAria, { name }));
+        const peak = s.drag.indexOf(Math.max(...s.drag));
+        chart.setAttribute(
+          "aria-label",
+          fill(text.chartAria, {
+            name,
+            drag: n0.format(s.meanDrag),
+            prop: n0.format(s.meanProp),
+            peak: n0.format(s.drag[peak]),
+            at: pct.format(peak / s.drag.length),
+          }),
+        );
+        $(".area-drag").setAttribute("d", chartArea(s.drag, max));
+        $(".line-drag").setAttribute("d", chartLine(s.drag, max));
+        $(".line-prop").setAttribute("d", chartLine(s.prop, max));
+        const y = (v: number) => chartY(v, max).toFixed(1);
+        set($(".mean-drag"), { y1: y(s.meanDrag), y2: y(s.meanDrag) });
+        set($(".mean-prop"), { y1: y(s.meanProp), y2: y(s.meanProp) });
+        root.querySelectorAll<SVGLineElement>("[data-grid]").forEach((g) => {
+          const v = y(max * Number(g.dataset.grid));
+          set(g, { y1: v, y2: v });
+        });
+        root.querySelectorAll<HTMLElement>("[data-tick]").forEach((tick) => {
+          const v = max * Number(tick.dataset.tick);
+          tick.style.top = `${((chartY(v, max) / CHART.h) * 100).toFixed(2)}%`;
+          tick.textContent = tick.dataset.tick === "1" ? `${n0.format(v)} N` : n0.format(v);
+        });
+        render();
+      }
+
+      function setPlaying(on: boolean) {
+        playing = on;
+        play.setAttribute("aria-pressed", String(!on));
+        play.querySelector("span")!.textContent = on ? text.pause : text.play;
+        if (on) wake();
+      }
+
+      // ---------- the loop: only while playing, on screen, and animations are on ----------
+      let visible = false, raf = 0, last = 0;
+      const loop = (ts: number) => {
+        raf = 0;
+        if (!visible || document.hidden || !motionOn() || !playing) return;
+        raf = requestAnimationFrame(loop);
+        if (last && ts - last < MIN_FRAME_MS) return;
+        const dt = last ? Math.min((ts - last) / 1000, 0.1) : 0;
+        last = ts;
+        phase = (phase + (dt * s.rate * speed) / 60) % 1;
+        render();
+      };
+      function wake() {
+        if (motionOn() && playing && visible && !document.hidden && !raf) {
+          last = 0;
+          raf = requestAnimationFrame(loop);
+        }
+      }
+
+      strokeButtons.forEach((b, k) => b.addEventListener("click", () => select(k)));
+      speedButtons.forEach((b) =>
+        b.addEventListener("click", () => {
+          speed = Number(b.dataset.speed);
+          speedButtons.forEach((o) => o.setAttribute("aria-pressed", String(o === b)));
+          setPlaying(true);
+        }),
+      );
+      play.addEventListener("click", () => setPlaying(!playing));
+      scrub.addEventListener("input", () => {
+        setPlaying(false);
+        phase = Number(scrub.value) / 1000;
+        scrub.setAttribute("aria-valuetext", pct.format(phase));
+        render();
+      });
+      new IntersectionObserver(([entry]) => {
+        visible = entry.isIntersecting;
+        wake();
+      }).observe(figure);
+      document.addEventListener("visibilitychange", wake);
+      onMotionChange((on) => on && wake()); // off: the loop stops on the current frame
+
+      root.querySelectorAll<HTMLElement>("[hidden]").forEach((el) => (el.hidden = false));
+      select(0);
+      wake();
+    }
+
+    // Fetch the animation only when the section is getting close.
+    const near = new IntersectionObserver(
+      ([entry]) => {
+        if (!entry.isIntersecting) return;
+        near.disconnect();
+        fetch("/strokes.json")
+          .then((r) => (r.ok ? (r.json() as Promise<Strokes>) : Promise.reject(r.status)))
+          .then(start)
+          .catch(() => {}); // the still frame stays
+      },
+      { rootMargin: "600px 0px" },
+    );
+    near.observe(root);
+  });
+</script>

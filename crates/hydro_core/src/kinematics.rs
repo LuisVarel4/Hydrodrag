@@ -63,13 +63,26 @@ impl BodyState {
     }
 }
 
+/// Each joint's rotation in its parent's frame.
+pub type JointRotations = [Quat; SEGMENT_COUNT];
+
+pub fn joint_rotations(pose: &Pose) -> JointRotations {
+    std::array::from_fn(|i| SEGMENTS[i].joint_rotation(&pose.angles[i]))
+}
+
 pub fn solve(model: &BodyModel, pose: &Pose, att: &Attitude) -> BodyState {
+    solve_rotations(model, &joint_rotations(pose), att)
+}
+
+/// Forward kinematics from joint rotations instead of angles (used by the
+/// stroke animation, which interpolates rotations).
+pub fn solve_rotations(model: &BodyModel, joints: &JointRotations, att: &Attitude) -> BodyState {
     let mut pos = [Vec3::ZERO; SEGMENT_COUNT];
     let mut rot = [Quat::IDENTITY; SEGMENT_COUNT];
     for (i, d) in SEGMENTS.iter().enumerate() {
         if let Some(p) = d.parent {
             pos[i] = pos[p] + rot[p] * model.offsets[i];
-            rot[i] = rot[p] * d.joint_rotation(&pose.angles[i]);
+            rot[i] = (rot[p] * joints[i]).normalize();
         }
     }
     let total_vol: f32 = model.volumes.iter().sum();

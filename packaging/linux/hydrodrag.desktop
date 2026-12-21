@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Hydrodrag
+GenericName=Swimmer drag visualizer
+Comment=See where a swimmer's drag comes from
+Exec=hydrodrag
+Icon=hydrodrag
+Terminal=false
+Categories=Education;Physics;
+Keywords=swimming;swimmer;drag;hydrodynamics;streamline;
+StartupWMClass=hydrodrag

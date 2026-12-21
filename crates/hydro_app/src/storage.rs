@@ -1,16 +1,51 @@
 //! Saved scenarios: JSON files in the user's config directory.
+//!
+//! | OS      | Folder                                              |
+//! |---------|-----------------------------------------------------|
+//! | Windows | `%APPDATA%\Hydrodrag\scenarios`                     |
+//! | Linux   | `$XDG_CONFIG_HOME/Hydrodrag/scenarios` (`~/.config`) |
+//! | macOS   | `~/Library/Application Support/Hydrodrag/scenarios` |
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use hydro_core::Scenario;
 
+/// The app's own folder. On Windows this stays `%APPDATA%\Hydrodrag`, where
+/// v0.1 saved scenarios, so existing files are still found.
+pub fn app_dir() -> PathBuf {
+    directories::BaseDirs::new()
+        .map(|d| d.config_dir().join("Hydrodrag"))
+        .unwrap_or_else(|| PathBuf::from("."))
+}
+
 pub fn dir() -> PathBuf {
-    let base = std::env::var_os("APPDATA")
-        .map(PathBuf::from)
-        .or_else(|| std::env::var_os("XDG_CONFIG_HOME").map(PathBuf::from))
-        .or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".config")))
-        .unwrap_or_else(|| PathBuf::from("."));
-    base.join("Hydrodrag").join("scenarios")
+    app_dir().join("scenarios")
+}
+
+/// Opens a folder in the system file manager (Explorer, Finder, or the
+/// desktop's default on Linux). Returns at once; errors are ignored.
+pub fn open_in_file_manager(path: &Path) {
+    #[cfg(target_os = "windows")]
+    let program = "explorer";
+    #[cfg(target_os = "macos")]
+    let program = "open";
+    #[cfg(not(any(target_os = "windows", target_os = "macos")))]
+    let program = "xdg-open";
+
+    let mut cmd = std::process::Command::new(program);
+    cmd.arg(path)
+        .stdin(std::process::Stdio::null())
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null());
+    // Inside an AppImage, LD_LIBRARY_PATH and friends point at the bundled
+    // libraries; the system file manager must not inherit them.
+    #[cfg(target_os = "linux")]
+    if std::env::var_os("APPIMAGE").is_some() {
+        for var in ["LD_LIBRARY_PATH", "LD_PRELOAD", "PYTHONPATH", "PYTHONHOME", "GDK_PIXBUF_MODULE_FILE"] {
+            cmd.env_remove(var);
+        }
+    }
+    let _ = cmd.spawn();
 }
 
 fn file_name(name: &str) -> String {

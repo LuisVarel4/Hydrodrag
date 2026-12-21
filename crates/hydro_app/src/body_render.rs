@@ -104,7 +104,25 @@ pub fn heat_color(t: f32) -> [f32; 4] {
 }
 
 pub fn heat_color32(t: f32) -> bevy_egui::egui::Color32 {
-    let c = Color::LinearRgba(LinearRgba::from_f32_array(heat_color(t))).to_srgba();
+    to_color32(heat_color(t))
+}
+
+/// Propulsion scale: from the same low-end blue to violet and bright magenta,
+/// so thrust never reads as drag. Input in [0, 1], output linear RGBA.
+pub fn thrust_color(t: f32) -> [f32; 4] {
+    const STOPS: [(f32, [f32; 3]); 3] = [(0.0, [0.16, 0.34, 0.80]), (0.5, [0.55, 0.30, 0.92]), (1.0, [0.98, 0.42, 0.95])];
+    let t = t.clamp(0.0, 1.0);
+    let (a, b, f) = if t < 0.5 { (STOPS[0].1, STOPS[1].1, t / 0.5) } else { (STOPS[1].1, STOPS[2].1, (t - 0.5) / 0.5) };
+    let c = [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f, a[2] + (b[2] - a[2]) * f];
+    Color::srgb(c[0], c[1], c[2]).to_linear().to_f32_array()
+}
+
+pub fn thrust_color32(t: f32) -> bevy_egui::egui::Color32 {
+    to_color32(thrust_color(t))
+}
+
+fn to_color32(linear: [f32; 4]) -> bevy_egui::egui::Color32 {
+    let c = Color::LinearRgba(LinearRgba::from_f32_array(linear)).to_srgba();
     bevy_egui::egui::Color32::from_rgb((c.red * 255.0) as u8, (c.green * 255.0) as u8, (c.blue * 255.0) as u8)
 }
 
@@ -131,13 +149,15 @@ fn update_body(
     }
 
     let report = &sim.report;
-    let max_seg = report.segments.iter().map(|f| f.drag()).fold(1e-6, f32::max);
+    let max_seg = report.segments.iter().map(|f| f.drag().abs()).fold(1e-6, f32::max);
     let skin = Color::srgb(SKIN[0], SKIN[1], SKIN[2]).to_linear().to_f32_array();
     for (i, h) in body.meshes.iter().enumerate() {
         let Some(mut mesh) = meshes.get_mut(h) else { continue };
         let heat = report.sample_heat.get(i * SAMPLES_PER_SEGMENT..(i + 1) * SAMPLES_PER_SEGMENT);
         let dim = view.highlight.is_some_and(|hl| hl != i);
-        let seg_color = heat_color(report.segments[i].drag() / max_seg);
+        let seg_drag = report.segments[i].drag();
+        let seg_color =
+            if seg_drag < 0.0 { thrust_color(-seg_drag / max_seg) } else { heat_color(seg_drag / max_seg) };
         let colors: Vec<[f32; 4]> = (0..SAMPLES_PER_SEGMENT)
             .map(|k| {
                 let h = heat.map_or(0.0, |h| h[k]);
@@ -145,7 +165,8 @@ fn update_body(
                     DRY
                 } else {
                     match view.color_mode {
-                        ColorMode::Surface => heat_color((h / view.heat_max).max(0.0).sqrt()),
+                        ColorMode::Surface if h < 0.0 => thrust_color((-h / view.heat_max).sqrt()),
+                        ColorMode::Surface => heat_color((h / view.heat_max).sqrt()),
                         ColorMode::Segment => seg_color,
                         ColorMode::Plain => skin,
                     }

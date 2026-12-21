@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>dev.luisvarela.hydrodrag</id>
+  <name>Hydrodrag</name>
+  <summary>See where a swimmer's drag comes from</summary>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>LicenseRef-proprietary=https://polyformproject.org/licenses/noncommercial/1.0.0/</project_license>
+  <developer id="dev.luisvarela">
+    <name>Luis Varela</name>
+  </developer>
+  <description>
+    <p>
+      Pose a 3D body in the water, set speed and depth, and a live heatmap shows
+      which body parts create the most resistance.
+    </p>
+    <ul>
+      <li>Live drag heatmap on the body surface, or coloured per segment</li>
+      <li>Drag breakdown per body part: form, wave and skin friction</li>
+      <li>Pin a reference pose and compare every change in newtons and percent</li>
+      <li>Your own height, mass and limb lengths</li>
+    </ul>
+  </description>
+  <launchable type="desktop-id">hydrodrag.desktop</launchable>
+  <provides>
+    <binary>hydrodrag</binary>
+  </provides>
+  <url type="homepage">https://hydrodrag.luisvarela.dev</url>
+  <url type="vcs-browser">https://github.com/LuisVarel4/Hydrodrag</url>
+  <categories>
+    <category>Education</category>
+    <category>Science</category>
+  </categories>
+  <content_rating type="oars-1.1"/>
+  <!-- Filled in by build-appimage.sh from Cargo.toml. -->
+  <releases>
+    <release version="@VERSION@" date="@DATE@"/>
+  </releases>
+</component>

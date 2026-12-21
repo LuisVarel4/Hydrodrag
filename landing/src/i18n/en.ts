@@ -13,13 +13,14 @@ export const en = {
   meta: {
     title: "Hydrodrag: see where your drag comes from",
     description:
-      "Free desktop app for swimmers: pose a 3D body in the water and see, live, which body parts create the most drag.",
+      "Free app for swimmers on Windows, Linux and macOS: pose a 3D body in the water and see, live, which body parts create the most drag.",
   },
 
   nav: {
     home: "Hydrodrag home",
     app: "The app",
     explore: "Compare poses",
+    strokes: "Strokes",
     model: "The model",
     contact: "Contact",
     github: "GitHub",
@@ -29,9 +30,9 @@ export const en = {
     eyebrow: "Free · source on GitHub · for swimmers and coaches",
     titleHtml: "See where your <em>drag</em> comes from.",
     lede: "Pose a 3D body in the water, set speed and depth, and a live heatmap shows which parts of you slow you down the most. Move a joint and the numbers change at once.",
-    download: "Download for Windows",
+    // On phones and tablets, where there's nothing to install.
+    downloadAny: "Get the desktop app",
     source: "View the source",
-    platforms: "Windows 10/11 · Linux and macOS next",
     hint: "touch the water",
   },
 
@@ -87,6 +88,57 @@ export const en = {
     lede: "The same numbers the app computes. Slide the speed and watch drag grow with roughly the square of it.",
   },
 
+  strokes: {
+    eyebrow: "Stroke cycles",
+    title: "Where the drag is, and where the thrust is.",
+    lede: "The app now animates whole strokes and works out drag and propulsion at every moment of the cycle. Pick one and follow it through.",
+    picker: "Stroke",
+    // {name} is the stroke's name.
+    figureAria: "Side view of a swimmer doing {name}, through one stroke cycle.",
+    // {name}, {drag}, {prop}, {peak} and {at} are filled in by the page.
+    chartAria:
+      "Drag and propulsion through one {name} cycle. Mean drag {drag} N, mean propulsion {prop} N. Drag peaks at {peak} N, {at} of the way through.",
+    // {n} is the stroke rate.
+    rate: "{n} cycles/min",
+    drag: "Drag",
+    propulsion: "Propulsion",
+    meanDrag: "Mean drag",
+    meanPropulsion: "Mean propulsion",
+    cycleMean: "cycle mean",
+    left: "Left arm and leg",
+    right: "Right arm and leg",
+    phase: "Position in the cycle",
+    cycleAxis: "one full cycle",
+    play: "Play",
+    pause: "Pause",
+    speed: "Playback speed",
+    footHtml:
+      "<b>An estimate, not a measurement.</b> The forces are quasi-steady: each moment is worked out as if the body were held in that shape at the swim speed. That shows where in the stroke drag and thrust happen, but the totals aren't calibrated, so the two means needn't balance.",
+    // Keyed by the stroke name in strokes.json. A missing entry falls back to the JSON's English.
+    items: {
+      Freestyle: {
+        name: "Freestyle",
+        description: "High-elbow catch, six-beat kick, breathing to the left every cycle.",
+      },
+      Backstroke: {
+        name: "Backstroke",
+        description: "Straight-arm recovery, bent-arm pull to the side, six-beat kick and a strong roll.",
+      },
+      Breaststroke: {
+        name: "Breaststroke",
+        description: "Outsweep, insweep with a breath, arms shoot forward, whip kick, glide.",
+      },
+      Butterfly: {
+        name: "Butterfly",
+        description: "Both arms together, keyhole pull, low wide recovery, two dolphin kicks and a breath every cycle.",
+      },
+      "Underwater dolphin kick": {
+        name: "Underwater dolphin kick",
+        description: "Streamline at 0.8 m with a body wave from chest to toes, about two kicks a second.",
+      },
+    } as Record<string, { name: string; description: string }>,
+  },
+
   model: {
     eyebrow: "The model",
     title: "Fast enough to follow your hands.",
@@ -102,26 +154,68 @@ export const en = {
     calibrationText: (newtons: string) =>
       `A tight streamline at 2 m/s lands at ${newtons} N, inside the published 50–80 N passive-drag range for elite swimmers.`,
     limitsHtml:
-      "<b>Honest limits.</b> This is not CFD. Absolute numbers are estimates; comparing one pose with another is what the model is built for. Active propulsion and animated stroke cycles are on the roadmap.",
+      "<b>Honest limits.</b> This is not CFD. Absolute numbers are estimates; comparing one pose with another is what the model is built for. The animated stroke cycles, propulsion included, are quasi-steady estimates too.",
     tech: "Written in Rust with the Bevy engine. One program, about 60 fps on integrated graphics.",
   },
 
   download: {
     version: (v: string) => `Version ${v}`,
     latest: "Latest version",
-    system: "Windows 10/11, 64-bit",
     title: "Get Hydrodrag.",
-    lede: "Free for personal, team and school use. Installs for your user only: no admin rights, no account.",
-    installer: "Download installer",
-    zip: "Portable .zip",
-    stepsHtml: [
-      "Run <code>hydrodrag-setup-windows-x64.exe</code>.",
-      "If Windows SmartScreen says it doesn't recognise the app (it isn't code-signed yet), click <b>More info</b> then <b>Run anyway</b>.",
-      "Open Hydrodrag from the Start menu, the desktop shortcut, or by searching <b>Hydrodrag</b> in Windows search.",
-    ],
-    windows: "Windows",
-    linuxSoon: "Linux · soon",
-    macSoon: "macOS · soon",
+    lede: "Free for personal, team and school use. No admin rights, no account, and it works offline.",
+    /** The big button. `os` is "Windows", "Linux" or "macOS". */
+    forOs: (os: string) => `Download for ${os}`,
+    // What each download runs on. `all` is shown when the visitor's system isn't a desktop one.
+    systems: {
+      windows: "Windows 10/11, 64-bit",
+      linux: "Linux, 64-bit (x86-64)",
+      macos: "macOS, Apple silicon and Intel",
+      all: "Windows · Linux · macOS",
+    },
+    // Second button, next to the main one.
+    alt: {
+      windows: "Portable .zip",
+      linux: ".tar.gz archive",
+    },
+    mobileNote:
+      "Hydrodrag is a desktop app. Open this page on a Windows, Linux or Mac computer to install it, or pick a file below.",
+    allTitle: "All downloads",
+    // Link text in the list of every download.
+    formats: {
+      installer: "Installer (.exe)",
+      zip: "Portable (.zip)",
+      appImage: "AppImage",
+      tarGz: "Archive (.tar.gz)",
+      dmg: "Disk image (.dmg)",
+    },
+    installTitle: "Install notes",
+    install: {
+      windows: {
+        title: "Installing on Windows",
+        stepsHtml: [
+          "Run <code>hydrodrag-setup-windows-x64.exe</code>. It installs for your user only, so it doesn't ask for admin rights.",
+          "If Windows SmartScreen says it doesn't recognise the app (it isn't code-signed yet), click <b>More info</b> then <b>Run anyway</b>.",
+          "Open Hydrodrag from the Start menu, the desktop shortcut, or by searching <b>Hydrodrag</b> in Windows search.",
+          "Rather not install anything? Unzip <code>hydrodrag-windows-x64.zip</code> anywhere and run <code>hydrodrag.exe</code>.",
+        ],
+      },
+      linux: {
+        title: "Installing on Linux",
+        stepsHtml: [
+          "Make the AppImage executable: run <code>chmod +x hydrodrag-linux-x86_64.AppImage</code>, or open the file's <b>Properties</b> and turn on <b>Allow executing file as program</b>.",
+          "Double-click it, or start it from a terminal with <code>./hydrodrag-linux-x86_64.AppImage</code>. Nothing is installed: to remove Hydrodrag, delete the file.",
+          "Prefer a plain archive? Unpack <code>hydrodrag-linux-x64.tar.gz</code> and run <code>hydrodrag</code> from the folder.",
+        ],
+      },
+      macos: {
+        title: "Installing on macOS",
+        stepsHtml: [
+          "Open <code>hydrodrag-macos-universal.dmg</code> and drag <b>Hydrodrag</b> into <b>Applications</b>. The same app runs on Apple silicon and Intel Macs.",
+          "The app isn't notarized by Apple yet, so macOS blocks the first launch. Right-click (or Control-click) Hydrodrag in Applications, choose <b>Open</b>, then <b>Open</b> again.",
+          "No Open button (macOS 15 and later)? Go to <b>System Settings → Privacy &amp; Security</b>, scroll down and click <b>Open Anyway</b>. After that it opens like any other app.",
+        ],
+      },
+    },
     allReleases: "All releases →",
   },
 
@@ -228,7 +322,7 @@ export const en = {
       },
       {
         title: "Downloads and updates",
-        html: '<p>Official downloads come only from the <a href="{releases}">releases page on GitHub</a>, which the buttons on this site link to. A copy from anywhere else may have been changed.</p><p>The app isn\'t code-signed yet, so Windows may warn you before it runs. Updates aren\'t guaranteed: features can change, and the project may stop at any time.</p>',
+        html: '<p>Official downloads come only from the <a href="{releases}">releases page on GitHub</a>, which the buttons on this site link to. A copy from anywhere else may have been changed.</p><p>The app isn\'t code-signed yet, so Windows and macOS may warn you before it runs. Updates aren\'t guaranteed: features can change, and the project may stop at any time.</p>',
       },
       {
         title: "Your data",

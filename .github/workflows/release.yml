@@ -1,6 +1,11 @@
 name: release
 
 # Push a tag like v0.1.0 to build Hydrodrag and attach the binaries to a GitHub Release.
+#
+# Release files (the landing page links to these exact names):
+#   hydrodrag-setup-windows-x64.exe   hydrodrag-windows-x64.zip
+#   hydrodrag-linux-x86_64.AppImage   hydrodrag-linux-x64.tar.gz
+#   hydrodrag-macos-universal.dmg
 on:
   push:
     tags: ["v*"]
@@ -26,63 +31,75 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - os: windows-latest
-            target: x86_64-pc-windows-msvc
-            asset: hydrodrag-windows-x64.zip
-          # Enable when Linux / macOS are ready (milestone M6):
-          # - os: ubuntu-latest
-          #   target: x86_64-unknown-linux-gnu
-          #   asset: hydrodrag-linux-x64.tar.gz
-          # - os: macos-latest
-          #   target: aarch64-apple-darwin
-          #   asset: hydrodrag-macos-arm64.tar.gz
+          - name: windows
+            os: windows-latest
+            targets: x86_64-pc-windows-msvc
+          # Oldest supported Ubuntu, so the binary runs on any distro with glibc 2.35 or newer.
+          - name: linux
+            os: ubuntu-22.04
+            targets: x86_64-unknown-linux-gnu
+          # Apple silicon runner; builds both architectures and merges them.
+          - name: macos
+            os: macos-14
+            targets: aarch64-apple-darwin,x86_64-apple-darwin
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
         with:
-          targets: ${{ matrix.target }}
+          targets: ${{ matrix.targets }}
       - uses: Swatinem/rust-cache@v2
         with:
-          key: ${{ matrix.target }}
-      - name: Linux system libraries
-        if: runner.os == 'Linux'
-        run: sudo apt-get update && sudo apt-get install -y libasound2-dev libudev-dev libwayland-dev libxkbcommon-dev
-      - name: Build
-        run: cargo build --release -p hydro_app --target ${{ matrix.target }}
+          key: ${{ matrix.name }}
+
       - name: Package (Windows)
         if: runner.os == 'Windows'
         shell: pwsh
         run: |
+          cargo build --release -p hydro_app --target ${{ matrix.targets }}
+          if ($LASTEXITCODE -ne 0) { throw "cargo build failed" }
           $version = "${{ github.ref_name }}".TrimStart("v")
           if ($version -notmatch '^\d') { $version = (Select-String -Path Cargo.toml -Pattern '^version\s*=\s*"(.+)"').Matches[0].Groups[1].Value }
-          $exe = (Resolve-Path target/${{ matrix.target }}/release/hydrodrag.exe).Path
+          $exe = (Resolve-Path target/${{ matrix.targets }}/release/hydrodrag.exe).Path
+          New-Item -ItemType Directory -Force upload | Out-Null
 
           # Installer: Start menu entry (found by Windows search), optional desktop shortcut, uninstaller.
           if (-not (Get-Command iscc.exe -ErrorAction SilentlyContinue)) { choco install innosetup -y --no-progress }
           $iscc = (Get-Command iscc.exe -ErrorAction SilentlyContinue).Source
           if (-not $iscc) { $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" }
-          & $iscc "/DAppVersion=$version" "/DExePath=$exe" "/DOutputDir=$PWD" packaging/windows/hydrodrag.iss
+          & $iscc "/DAppVersion=$version" "/DExePath=$exe" "/DOutputDir=$PWD\upload" packaging/windows/hydrodrag.iss
           if ($LASTEXITCODE -ne 0) { throw "Inno Setup failed" }
 
           # Portable zip.
           New-Item -ItemType Directory -Force dist | Out-Null
           Copy-Item $exe, README.md, LICENSE dist/
-          Compress-Archive -Path dist/* -DestinationPath ${{ matrix.asset }}
-      - uses: actions/upload-artifact@v4
-        if: runner.os == 'Windows'
-        with:
-          name: hydrodrag-setup-windows-x64.exe
-          path: hydrodrag-setup-windows-x64.exe
-      - name: Package (Unix)
-        if: runner.os != 'Windows'
+          Compress-Archive -Path dist/* -DestinationPath upload/hydrodrag-windows-x64.zip
+
+      - name: Package (Linux)
+        if: runner.os == 'Linux'
         run: |
-          mkdir -p dist && cp target/${{ matrix.target }}/release/hydrodrag README.md LICENSE dist/
-          tar -czf ${{ matrix.asset }} -C dist .
+          sudo apt-get update
+          sudo apt-get install -y libudev-dev libwayland-dev libxkbcommon-dev desktop-file-utils file
+          desktop-file-validate packaging/linux/hydrodrag.desktop
+          bash packaging/linux/build-appimage.sh
+          mkdir -p upload
+          cp dist/hydrodrag-linux-x86_64.AppImage dist/hydrodrag-linux-x64.tar.gz upload/
+
+      - name: Package (macOS)
+        if: runner.os == 'macOS'
+        # Unsigned (ad-hoc) until there is an Apple Developer ID. To sign later,
+        # import the certificate into a keychain in an earlier step and set
+        # MACOS_SIGN_IDENTITY from a secret; then notarize with notarytool.
+        run: |
+          bash packaging/macos/build-dmg.sh
+          mkdir -p upload
+          cp dist/hydrodrag-macos-universal.dmg upload/
+
       - uses: actions/upload-artifact@v4
         with:
-          name: ${{ matrix.asset }}
-          path: ${{ matrix.asset }}
+          name: release-${{ matrix.name }}
+          path: upload/*
+          if-no-files-found: error
 
   release:
     needs: build
@@ -93,6 +110,8 @@ jobs:
         with:
           path: assets
           merge-multiple: true
+      - name: List files
+        run: ls -l assets
       # Proof that each file was built by this workflow from this commit.
       # Check with: gh attestation verify <file> --repo LuisVarel4/Hydrodrag
       - uses: actions/attest-build-provenance@v2

@@ -129,6 +129,105 @@ impl SegmentDef {
         }
         q
     }
+
+    /// Joint angles (within limits) whose rotation is closest to `target`,
+    /// found by damped least squares from `guess`. Exact when `target` is
+    /// reachable; otherwise the nearest reachable rotation.
+    pub fn angles_from_rotation(&self, target: Quat, guess: [f32; 3]) -> [f32; 3] {
+        let n = self.dofs.len();
+        let mut a = guess;
+        for k in n..3 {
+            a[k] = 0.0;
+        }
+        if n == 0 {
+            return a;
+        }
+        let clamp = |a: &mut [f32; 3]| {
+            for (k, d) in self.dofs.iter().enumerate() {
+                a[k] = a[k].clamp(d.min, d.max);
+            }
+        };
+        clamp(&mut a);
+        // Residual: rotation vector of target⁻¹·R(a), in radians.
+        let resid = |a: &[f32; 3]| -> Vec3 {
+            let mut d = target.conjugate() * self.joint_rotation(a);
+            if d.w < 0.0 {
+                d = -d;
+            }
+            d.to_scaled_axis()
+        };
+        let mut r = resid(&a);
+        let mut lambda = 1e-3f32;
+        for _ in 0..60 {
+            if r.length_squared() < 1e-10 {
+                break;
+            }
+            // Numerical Jacobian, columns in radians per degree.
+            let h = 1e-2f32;
+            let mut jac = [Vec3::ZERO; 3];
+            for k in 0..n {
+                let mut ap = a;
+                ap[k] += h;
+                jac[k] = (resid(&ap) - r) / h;
+            }
+            // Solve (JᵀJ + λI) δ = −Jᵀr for up to 3 unknowns.
+            let mut m = [[0.0f32; 3]; 3];
+            let mut g = [0.0f32; 3];
+            for i in 0..n {
+                for j in 0..n {
+                    m[i][j] = jac[i].dot(jac[j]);
+                }
+                m[i][i] += lambda * (1.0 + m[i][i]);
+                g[i] = -jac[i].dot(r);
+            }
+            let Some(delta) = solve_small(&m, &g, n) else { break };
+            let mut trial = a;
+            for k in 0..n {
+                trial[k] += delta[k];
+            }
+            clamp(&mut trial);
+            let rt = resid(&trial);
+            if rt.length_squared() < r.length_squared() {
+                a = trial;
+                r = rt;
+                lambda = (lambda * 0.3).max(1e-7);
+            } else {
+                lambda *= 10.0;
+                if lambda > 1e6 {
+                    break;
+                }
+            }
+        }
+        a
+    }
+}
+
+/// Gaussian elimination for an `n × n` system, `n ≤ 3`.
+fn solve_small(m: &[[f32; 3]; 3], g: &[f32; 3], n: usize) -> Option<[f32; 3]> {
+    let mut a = *m;
+    let mut b = *g;
+    for c in 0..n {
+        let p = (c..n).max_by(|&i, &j| a[i][c].abs().total_cmp(&a[j][c].abs()))?;
+        if a[p][c].abs() < 1e-12 {
+            return None;
+        }
+        a.swap(c, p);
+        b.swap(c, p);
+        for r in 0..n {
+            if r != c {
+                let f = a[r][c] / a[c][c];
+                for k in c..n {
+                    a[r][k] -= f * a[c][k];
+                }
+                b[r] -= f * b[c];
+            }
+        }
+    }
+    let mut x = [0.0; 3];
+    for i in 0..n {
+        x[i] = b[i] / a[i][i];
+    }
+    Some(x)
 }
 
 const fn def(
@@ -198,6 +297,24 @@ mod tests {
         let r = SEGMENTS[UPPER_ARM_R].joint_rotation(&a) * down;
         assert!(l.x > 0.5 && r.x < -0.5);
         assert!((l.x + r.x).abs() < 1e-5 && (l.y - r.y).abs() < 1e-5);
+    }
+
+    #[test]
+    fn angles_round_trip_through_rotation() {
+        let cases: [(usize, [f32; 3]); 5] = [
+            (UPPER_ARM_L, [120.0, 35.0, -20.0]),
+            (UPPER_ARM_R, [-30.0, 80.0, 45.0]),
+            (FOREARM_L, [90.0, -40.0, 0.0]),
+            (THIGH_R, [40.0, 10.0, -15.0]),
+            (HEAD, [-20.0, 5.0, 60.0]),
+        ];
+        for (s, a) in cases {
+            let d = &SEGMENTS[s];
+            let q = d.joint_rotation(&a);
+            let back = d.angles_from_rotation(q, [0.0; 3]);
+            let err = (q.conjugate() * d.joint_rotation(&back)).to_scaled_axis().length().to_degrees();
+            assert!(err.min(360.0 - err) < 0.5, "{}: {a:?} -> {back:?} ({err}°)", d.key);
+        }
     }
 
     #[test]

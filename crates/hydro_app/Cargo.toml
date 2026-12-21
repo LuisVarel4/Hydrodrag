@@ -10,9 +10,13 @@ name = "hydrodrag"
 path = "src/main.rs"
 
 [dependencies]
-bevy = "0.20"
+# Bevy's default features minus "audio" (the app makes no sound, and leaving it
+# out drops the ALSA dependency on Linux). X11 and Wayland both come with "ui".
+bevy = { version = "0.20", default-features = false, features = ["2d", "3d", "ui", "x11", "wayland"] }
 bevy_egui = "0.43"
 hydro_core = { path = "../hydro_core" }
+# Standard per-OS config folder for saved scenarios.
+directories = "6"
 # Same winit that Bevy uses; only needed to set the window/taskbar icon.
 winit = { version = "0.30", default-features = false }
 

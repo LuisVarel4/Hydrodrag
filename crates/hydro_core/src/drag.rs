@@ -23,7 +23,7 @@ use glam::Vec3;
 
 use crate::body::{BodyModel, SAMPLES_PER_SEGMENT};
 use crate::kinematics::BodyState;
-use crate::skeleton::SEGMENT_COUNT;
+use crate::skeleton::{Kind, SEGMENTS, SEGMENT_COUNT};
 
 /// Wake suction on exposed leeward surface, relative to windward impact pressure.
 pub const BASE_SUCTION: f32 = 0.5;
@@ -68,11 +68,15 @@ pub struct SegmentForces {
     pub pressure: Vec3,
     pub friction: Vec3,
     pub wave: Vec3,
+    /// Hand lift and added-mass reaction (only with limb motion).
+    pub dynamic: Vec3,
+    /// Forward (propulsive) part of the force, summed sample by sample (N, ≥ 0).
+    pub thrust: f32,
 }
 
 impl SegmentForces {
     pub fn total(&self) -> Vec3 {
-        self.pressure + self.friction + self.wave
+        self.pressure + self.friction + self.wave + self.dynamic
     }
     /// Retarding component (N), positive when it slows the swimmer.
     pub fn drag(&self) -> f32 {
@@ -85,8 +89,14 @@ pub struct DragReport {
     pub speed_mps: f32,
     pub segments: [SegmentForces; SEGMENT_COUNT],
     pub total: Vec3,
-    /// Retarding force (N).
+    /// Net retarding force (N): resistive minus propulsive.
     pub drag_n: f32,
+    /// Sum of every backward (retarding) sample force (N, ≥ 0).
+    pub resistive_n: f32,
+    /// Sum of every forward (propulsive) sample force (N, ≥ 0).
+    pub propulsion_n: f32,
+    /// Retarding part of hand lift + added mass (N; negative when it propels).
+    pub dynamic_n: f32,
     pub pressure_n: f32,
     pub friction_n: f32,
     pub wave_n: f32,
@@ -106,6 +116,7 @@ pub struct DragReport {
     /// Power needed to overcome the drag at this speed (W).
     pub power_w: f32,
     /// Per-sample local drag stress divided by ½ρV² (dimensionless), NaN where dry.
+    /// Negative where the surface propels the swimmer.
     pub sample_heat: Vec<f32>,
 }
 
@@ -116,25 +127,89 @@ impl DragReport {
     }
 }
 
-#[derive(Clone, Copy, PartialEq, Eq)]
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
 enum Wet {
     Dry,
     Interior,
     Wet,
 }
 
-/// Reusable scratch buffers so that per-frame solves do not allocate.
-#[derive(Default)]
-pub struct DragSolver {
+/// Speed-independent result of [`DragSolver::prepare`]: world samples, which
+/// of them are wet, and how exposed each is to the flow. Clone it to keep the
+/// geometry of several frames (the stroke cycle analysis does).
+#[derive(Clone, Debug, Default)]
+pub struct Prepared {
     pos: Vec<Vec3>,
     nrm: Vec<Vec3>,
     area: Vec<f32>,
     wet: Vec<Wet>,
-    zmin: Vec<f32>,
-    zmax: Vec<f32>,
     exposure: Vec<f32>,
     body_len: f32,
     center: Vec3,
+}
+
+/// Movement of each segment relative to the swimmer's centre, for the force
+/// terms that act per segment (hand lift, added mass). World frame.
+#[derive(Clone, Copy, Debug)]
+pub struct SegmentMotion {
+    /// Velocity of the segment's volume centre (m/s).
+    pub velocity: [Vec3; SEGMENT_COUNT],
+    /// Acceleration of the segment's volume centre (m/s²).
+    pub accel: [Vec3; SEGMENT_COUNT],
+    /// `d/dt (w · v⊥)`: rate of change of the crossflow velocity times the wet
+    /// fraction `w` (m/s²). The added-mass force is `−C_a·ρ·V` times this; as a
+    /// time derivative of something periodic it averages to zero over a cycle.
+    pub added_mass_rate: [Vec3; SEGMENT_COUNT],
+    /// Unit long axis of each segment.
+    pub axis: [Vec3; SEGMENT_COUNT],
+    /// Unit thickness direction (the palm normal for hands).
+    pub normal: [Vec3; SEGMENT_COUNT],
+    /// Segment volumes (m³).
+    pub volume: [f32; SEGMENT_COUNT],
+}
+
+impl Default for SegmentMotion {
+    fn default() -> Self {
+        Self {
+            velocity: [Vec3::ZERO; SEGMENT_COUNT],
+            accel: [Vec3::ZERO; SEGMENT_COUNT],
+            added_mass_rate: [Vec3::ZERO; SEGMENT_COUNT],
+            axis: [Vec3::X; SEGMENT_COUNT],
+            normal: [Vec3::Y; SEGMENT_COUNT],
+            volume: [0.0; SEGMENT_COUNT],
+        }
+    }
+}
+
+/// Optional unsteady terms on top of the quasi-steady surface model.
+#[derive(Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
+#[serde(default)]
+pub struct Dynamics {
+    /// Flat-plate lift on the hands (sculling), by angle of attack.
+    pub hand_lift: bool,
+    /// Added-mass reaction `−C_a·ρ·V·d(w·v⊥)/dt` on accelerating limbs.
+    pub added_mass: bool,
+}
+
+impl Default for Dynamics {
+    fn default() -> Self {
+        Self { hand_lift: true, added_mass: true }
+    }
+}
+
+/// Extra lift coefficient of a hand at angle of attack α: `HAND_LIFT · sin 2α`.
+/// The Newtonian pressure model already gives some lift; this adds the part a
+/// flat plate makes at small angles (peak C_L near 1 at ~40°, Schleihauf 1979).
+pub const HAND_LIFT: f32 = 0.55;
+/// Added-mass coefficient of a limb in crossflow (circular cylinder: 1).
+pub const ADDED_MASS_COEF: f32 = 1.0;
+
+/// Reusable scratch buffers so that per-frame solves do not allocate.
+#[derive(Default)]
+pub struct DragSolver {
+    geo: Prepared,
+    zmin: Vec<f32>,
+    zmax: Vec<f32>,
 }
 
 pub fn ittc_friction_coefficient(reynolds: f32) -> f32 {
@@ -176,10 +251,10 @@ impl DragSolver {
     /// Geometry pass (speed independent): world samples, wetness, shielding.
     pub fn prepare(&mut self, model: &BodyModel, state: &BodyState) {
         let n = model.sample_count();
-        self.pos.resize(n, Vec3::ZERO);
-        self.nrm.resize(n, Vec3::ZERO);
-        self.area.resize(n, 0.0);
-        self.wet.resize(n, Wet::Dry);
+        self.geo.pos.resize(n, Vec3::ZERO);
+        self.geo.nrm.resize(n, Vec3::ZERO);
+        self.geo.area.resize(n, 0.0);
+        self.geo.wet.resize(n, Wet::Dry);
 
         // 1. Surface samples in world space.
         for s in 0..SEGMENT_COUNT {
@@ -187,9 +262,9 @@ impl DragSolver {
             let rot = state.seg_rot[s];
             for k in 0..SAMPLES_PER_SEGMENT {
                 let i = s * SAMPLES_PER_SEGMENT + k;
-                self.pos[i] = state.seg_pos[s] + rot * t.positions[k];
-                self.nrm[i] = rot * t.normals[k];
-                self.area[i] = t.areas[k];
+                self.geo.pos[i] = state.seg_pos[s] + rot * t.positions[k];
+                self.geo.nrm[i] = rot * t.normals[k];
+                self.geo.area[i] = t.areas[k];
             }
         }
 
@@ -201,9 +276,9 @@ impl DragSolver {
         let inv_rot: [_; SEGMENT_COUNT] = std::array::from_fn(|s| state.seg_rot[s].inverse());
         let (mut xmin, mut xmax) = (f32::MAX, f32::MIN);
         for i in 0..n {
-            let p = self.pos[i];
+            let p = self.geo.pos[i];
             let own = i / SAMPLES_PER_SEGMENT;
-            self.wet[i] = if p.y > 0.0 {
+            self.geo.wet[i] = if p.y > 0.0 {
                 Wet::Dry
             } else if (0..SEGMENT_COUNT).any(|j| {
                 j != own
@@ -218,17 +293,17 @@ impl DragSolver {
             };
         }
 
-        self.body_len = if xmax > xmin { (xmax - xmin).max(0.3) } else { 0.3 };
-        self.center = state.center;
-        self.exposure.clear();
-        self.exposure.resize(n, 0.0);
+        self.geo.body_len = if xmax > xmin { (xmax - xmin).max(0.3) } else { 0.3 };
+        self.geo.center = state.center;
+        self.geo.exposure.clear();
+        self.geo.exposure.resize(n, 0.0);
 
         // 3. Shadow buffers along the mean flow direction (−X): grid on the YZ plane.
         let flow_dir = Vec3::NEG_X;
         let (mut y0, mut y1, mut z0, mut z1) = (f32::MAX, f32::MIN, f32::MAX, f32::MIN);
         for i in 0..n {
-            if self.wet[i] == Wet::Wet {
-                let p = self.pos[i];
+            if self.geo.wet[i] == Wet::Wet {
+                let p = self.geo.pos[i];
                 y0 = y0.min(p.y);
                 y1 = y1.max(p.y);
                 z0 = z0.min(p.z);
@@ -262,10 +337,10 @@ impl DragSolver {
             let base = s * SAMPLES_PER_SEGMENT;
             for tri in model.surfaces[s].indices.chunks_exact(3) {
                 let [ia, ib, ic] = [base + tri[0] as usize, base + tri[1] as usize, base + tri[2] as usize];
-                if self.wet[ia] == Wet::Dry && self.wet[ib] == Wet::Dry && self.wet[ic] == Wet::Dry {
+                if self.geo.wet[ia] == Wet::Dry && self.geo.wet[ib] == Wet::Dry && self.geo.wet[ic] == Wet::Dry {
                     continue;
                 }
-                let (pa, pb, pc) = (self.pos[ia], self.pos[ib], self.pos[ic]);
+                let (pa, pb, pc) = (self.geo.pos[ia], self.geo.pos[ib], self.geo.pos[ic]);
                 let tri_n = (pb - pa).cross(pc - pa);
                 let facing = tri_n.dot(flow_dir);
                 if facing.abs() < 1e-12 {
@@ -285,12 +360,12 @@ impl DragSolver {
         }
         // Fill sub-cell holes: every wet sample marks its own cell.
         for i in 0..n {
-            if self.wet[i] != Wet::Wet {
+            if self.geo.wet[i] != Wet::Wet {
                 continue;
             }
-            let facing = self.nrm[i].dot(flow_dir);
-            let d = self.pos[i].dot(flow_dir);
-            let c = cell_index(self.pos[i]);
+            let facing = self.geo.nrm[i].dot(flow_dir);
+            let d = self.geo.pos[i].dot(flow_dir);
+            let c = cell_index(self.geo.pos[i]);
             if facing < 0.0 {
                 self.zmin[c] = self.zmin[c].min(d);
             } else if facing > 0.0 {
@@ -299,24 +374,68 @@ impl DragSolver {
         }
 
         for i in 0..n {
-            if self.wet[i] != Wet::Wet {
+            if self.geo.wet[i] != Wet::Wet {
                 continue;
             }
-            let p = self.pos[i];
+            let p = self.geo.pos[i];
             let cidx = cell_index(p);
             let depth = p.dot(flow_dir);
-            let facing = self.nrm[i].dot(flow_dir);
+            let facing = self.geo.nrm[i].dot(flow_dir);
             // Tolerance grows on grazing surfaces, where depth changes fast across a cell.
             let slope = (1.0 - facing * facing).max(0.0).sqrt() / facing.abs().max(1e-3);
             let eps = (0.015 + 0.75 * cell * slope).min(0.12);
             let gap = if facing < 0.0 { depth - self.zmin[cidx] } else { self.zmax[cidx] - depth };
-            self.exposure[i] = ((2.0 * eps - gap) / eps).clamp(0.0, 1.0);
+            self.geo.exposure[i] = ((2.0 * eps - gap) / eps).clamp(0.0, 1.0);
         }
     }
 
     /// Force pass for the last `prepare`d geometry.
     pub fn forces(&self, flow: &FlowParams, sample_velocity: Option<&[Vec3]>) -> DragReport {
+        self.geo.forces(flow, sample_velocity, None)
+    }
+
+    /// The last `prepare`d geometry (clone it to keep it).
+    pub fn prepared(&self) -> &Prepared {
+        &self.geo
+    }
+
+    /// Drag (total, pressure, friction, wave) at each speed for a fixed pose.
+    pub fn drag_curve(
+        &mut self,
+        model: &BodyModel,
+        state: &BodyState,
+        flow: &FlowParams,
+        speeds: &[f32],
+    ) -> Vec<CurvePoint> {
+        self.prepare(model, state);
+        speeds
+            .iter()
+            .map(|&v| {
+                let r = self.forces(&FlowParams { speed_mps: v, ..*flow }, None);
+                CurvePoint {
+                    speed_mps: v,
+                    drag_n: r.drag_n,
+                    pressure_n: r.pressure_n,
+                    friction_n: r.friction_n,
+                    wave_n: r.wave_n,
+                }
+            })
+            .collect()
+    }
+}
+
+impl Prepared {
+    /// Force pass. `sample_velocity`: extra velocity of every surface sample
+    /// relative to the swimmer's centre (limb motion). `segments`: per-segment
+    /// motion for the unsteady terms that `dynamics` turns on.
+    pub fn forces(
+        &self,
+        flow: &FlowParams,
+        sample_velocity: Option<&[Vec3]>,
+        segments: Option<(&SegmentMotion, &Dynamics)>,
+    ) -> DragReport {
         let n = self.pos.len();
+        debug_assert!(sample_velocity.is_none_or(|v| v.len() >= n));
         let flow_dir = Vec3::NEG_X;
         let speed = flow.speed_mps.max(0.0);
         let rho = flow.water_density;
@@ -373,7 +492,10 @@ impl DragSolver {
             let f_pressure = -nrm * (cp * q * area);
 
             let water_depth = (-p.y).max(0.0);
-            let f_wave = f_pressure * (wave * (-water_depth / WAVE_DECAY_DEPTH).exp());
+            // Waves come from the body's forward motion: limb motion that adds to the
+            // local flow does not raise them further (no effect on still poses).
+            let forward_share = if vmag > speed { (speed / vmag).powi(2) } else { 1.0 };
+            let f_wave = f_pressure * (wave * forward_share * (-water_depth / WAVE_DECAY_DEPTH).exp());
 
             let v_t = v_rel - nrm * v_rel.dot(nrm);
             let f_friction = v_t * (0.5 * rho * cf * v_t.length() * area);
@@ -388,8 +510,18 @@ impl DragSolver {
             sf.wave += f_wave;
             sf.friction += f_friction;
             let f = f_pressure + f_wave + f_friction;
+            if f.x > 0.0 {
+                sf.thrust += f.x;
+                report.propulsion_n += f.x;
+            } else {
+                report.resistive_n -= f.x;
+            }
             moment += (p - center).cross(f);
             report.sample_heat[i] = if q_ref > 0.0 { f.dot(flow_dir) / (area * q_ref) } else { 0.0 };
+        }
+
+        if let Some((motion, dynamics)) = segments {
+            self.dynamic_forces(&mut report, flow, motion, dynamics, &mut moment);
         }
 
         for sf in &report.segments {
@@ -397,6 +529,7 @@ impl DragSolver {
             report.pressure_n += -sf.pressure.x;
             report.friction_n += -sf.friction.x;
             report.wave_n += -sf.wave.x;
+            report.dynamic_n += -sf.dynamic.x;
         }
         report.drag_n = -report.total.x;
         report.lift_n = report.total.y;
@@ -406,28 +539,86 @@ impl DragSolver {
         report
     }
 
-    /// Drag (total, pressure, friction, wave) at each speed for a fixed pose.
-    pub fn drag_curve(
-        &mut self,
-        model: &BodyModel,
-        state: &BodyState,
+    /// Wet area of segment `s` and its total area.
+    fn segment_wet_area(&self, s: usize) -> (f32, f32) {
+        let r = s * SAMPLES_PER_SEGMENT..(s + 1) * SAMPLES_PER_SEGMENT;
+        let total: f32 = self.area[r.clone()].iter().sum();
+        let wet: f32 = r.filter(|&i| self.wet[i] == Wet::Wet).map(|i| self.area[i]).sum();
+        (wet, total)
+    }
+
+    /// Hand lift and added mass, added per segment and spread over its wet samples.
+    fn dynamic_forces(
+        &self,
+        report: &mut DragReport,
         flow: &FlowParams,
-        speeds: &[f32],
-    ) -> Vec<CurvePoint> {
-        self.prepare(model, state);
-        speeds
-            .iter()
-            .map(|&v| {
-                let r = self.forces(&FlowParams { speed_mps: v, ..*flow }, None);
-                CurvePoint {
-                    speed_mps: v,
-                    drag_n: r.drag_n,
-                    pressure_n: r.pressure_n,
-                    friction_n: r.friction_n,
-                    wave_n: r.wave_n,
+        motion: &SegmentMotion,
+        dynamics: &Dynamics,
+        moment: &mut Vec3,
+    ) {
+        let rho = flow.water_density;
+        let speed = flow.speed_mps.max(0.0);
+        let q_ref = 0.5 * rho * speed * speed;
+        for s in 0..SEGMENT_COUNT {
+            let kind = SEGMENTS[s].kind;
+            let limb = !matches!(kind, Kind::Pelvis | Kind::Torso | Kind::Head);
+            if !limb {
+                continue;
+            }
+            let (wet, total) = self.segment_wet_area(s);
+            if wet <= 0.0 || total <= 0.0 {
+                continue;
+            }
+            let mut f = Vec3::ZERO;
+
+            if dynamics.hand_lift && kind == Kind::Hand {
+                let v_rel = -(Vec3::X * speed + motion.velocity[s]);
+                let vmag = v_rel.length();
+                if vmag > 1e-4 {
+                    let v_hat = v_rel / vmag;
+                    let n = motion.normal[s];
+                    // Normal on the side the water comes from (pressure side).
+                    let n_w = if n.dot(v_hat) < 0.0 { n } else { -n };
+                    let sin_a = (-n_w.dot(v_hat)).clamp(0.0, 1.0);
+                    let cos_a = (1.0 - sin_a * sin_a).max(0.0).sqrt();
+                    // Lift: perpendicular to the flow, toward the suction side.
+                    let perp = -(n_w - v_hat * n_w.dot(v_hat));
+                    if perp.length_squared() > 1e-8 {
+                        let plan_area = 0.5 * wet; // one face of a flat hand
+                        let cl = HAND_LIFT * 2.0 * sin_a * cos_a;
+                        f += perp.normalize() * (0.5 * rho * vmag * vmag * plan_area * cl);
+                    }
                 }
-            })
-            .collect()
+            }
+
+            if dynamics.added_mass {
+                f += -motion.added_mass_rate[s] * (ADDED_MASS_COEF * rho * motion.volume[s]);
+            }
+
+            if f == Vec3::ZERO {
+                continue;
+            }
+            let sf = &mut report.segments[s];
+            sf.dynamic += f;
+            if f.x > 0.0 {
+                sf.thrust += f.x;
+                report.propulsion_n += f.x;
+            } else {
+                report.resistive_n -= f.x;
+            }
+            // Spread over the wet samples for the heatmap and the pitch moment.
+            let r = s * SAMPLES_PER_SEGMENT..(s + 1) * SAMPLES_PER_SEGMENT;
+            for i in r {
+                if self.wet[i] != Wet::Wet {
+                    continue;
+                }
+                let share = self.area[i] / wet;
+                *moment += (self.pos[i] - self.center).cross(f * share);
+                if q_ref > 0.0 {
+                    report.sample_heat[i] += -f.x / (wet * q_ref);
+                }
+            }
+        }
     }
 }
 

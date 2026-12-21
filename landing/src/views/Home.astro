@@ -8,12 +8,13 @@ import Bubbles from "../components/Bubbles.astro";
 import DepthGauge from "../components/DepthGauge.astro";
 import AppShot from "../components/AppShot.astro";
 import DragExplorer from "../components/DragExplorer.astro";
+import StrokeDemo from "../components/StrokeDemo.astro";
 import LangSwitcher from "../components/LangSwitcher.astro";
 import MotionToggle from "../components/MotionToggle.astro";
 import MailLink from "../components/MailLink.astro";
 import SiteFooter from "../components/SiteFooter.astro";
 import data from "../data/drag-curves.json";
-import { REPO_URL, RELEASES_URL, INSTALLER_URL, ZIP_URL, VERSION, CONTACT } from "../site";
+import { REPO_URL, RELEASES_URL, VERSION, CONTACT, ASSETS, OSES, OS_NAMES, latestDownload, type Os } from "../site";
 import { localePath, num, signedPct, useT, type Lang } from "../i18n";
 
 interface Props {
@@ -37,12 +38,67 @@ const lanes = t.lanes.items.map((l, i) => ({ ...l, stat: stats[i] }));
 const stepAt = ["0 m", "5 m", "15 m", "25 m"];
 const steps = t.how.steps.map((s, i) => ({ ...s, at: stepAt[i] }));
 
+// Download options per system. The page renders all three; the detection script
+// below marks one as the visitor's, and CSS shows only that one's big button.
+const dl = t.download;
+const buttons: { os: Os; main: string; alt: { label: string; href: string } | null }[] = [
+  {
+    os: "windows",
+    main: latestDownload(ASSETS.windows.main),
+    alt: { label: dl.alt.windows, href: latestDownload(ASSETS.windows.alt) },
+  },
+  {
+    os: "linux",
+    main: latestDownload(ASSETS.linux.main),
+    alt: { label: dl.alt.linux, href: latestDownload(ASSETS.linux.alt) },
+  },
+  { os: "macos", main: latestDownload(ASSETS.macos.main), alt: null },
+];
+const allDownloads: { os: Os; files: { label: string; href: string }[] }[] = [
+  {
+    os: "windows",
+    files: [
+      { label: dl.formats.installer, href: latestDownload(ASSETS.windows.main) },
+      { label: dl.formats.zip, href: latestDownload(ASSETS.windows.alt) },
+    ],
+  },
+  {
+    os: "linux",
+    files: [
+      { label: dl.formats.appImage, href: latestDownload(ASSETS.linux.main) },
+      { label: dl.formats.tarGz, href: latestDownload(ASSETS.linux.alt) },
+    ],
+  },
+  { os: "macos", files: [{ label: dl.formats.dmg, href: latestDownload(ASSETS.macos.main) }] },
+];
+
 const download = (
   `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m0 0-5-5m5 5 5-5M4 20h16"/></svg>`
 );
 ---
 
 <Base title={t.meta.title} description={t.meta.description} lang={lang} path="/">
+  {/*
+    Which download to put first. Runs before the hero is parsed, so the right
+    button shows from the first frame. It sets <html data-os="windows|linux|macos|mobile">;
+    elements with data-os-only are shown or hidden from that (global.css). With no
+    JavaScript, or a system it doesn't know, there's no data-os and the page offers
+    Windows first, with every other download listed below it.
+  */}
+  <script is:inline>
+    (function (nav) {
+      var p = String((nav.userAgentData && nav.userAgentData.platform) || nav.platform || "").toLowerCase();
+      var ua = String(nav.userAgent || "").toLowerCase();
+      var os = null;
+      if (/android|iphone|ipad|ipod/.test(p + " " + ua) || p === "ios") os = "mobile";
+      else if (/cros|chrome os/.test(p + " " + ua)) os = null;
+      else if (/^win/.test(p) || /windows/.test(ua)) os = "windows";
+      // iPadOS asks for desktop sites and says it's a Mac; touch gives it away.
+      else if (/mac/.test(p) || /macintosh|mac os x/.test(ua)) os = nav.maxTouchPoints > 1 ? "mobile" : "macos";
+      else if (/linux|x11|bsd/.test(p + " " + ua)) os = "linux";
+      if (os) document.documentElement.dataset.os = os;
+    })(navigator);
+  </script>
   <DepthGauge />
 
   <header class="hero">
@@ -57,6 +113,7 @@ const download = (
           <div class="links">
             <a href="#app">{t.nav.app}</a>
             <a href="#explore">{t.nav.explore}</a>
+            <a href="#strokes">{t.nav.strokes}</a>
             <a href="#model">{t.nav.model}</a>
             <a href="#contact">{t.nav.contact}</a>
             <a href={REPO_URL}>{t.nav.github}</a>
@@ -73,10 +130,14 @@ const download = (
         <h1 set:html={t.hero.titleHtml} />
         <p class="lede">{t.hero.lede}</p>
         <div class="cta">
-          <a class="btn btn-primary" href="#download"><Fragment set:html={download} />{t.hero.download}</a>
+          <a class="btn btn-primary" href="#download">
+            <Fragment set:html={download} />
+            {OSES.map((os) => <span data-os-only={os}>{dl.forOs(OS_NAMES[os])}</span>)}
+            <span data-os-only="mobile">{t.hero.downloadAny}</span>
+          </a>
           <a class="btn btn-ghost" href={REPO_URL}>{t.hero.source}</a>
         </div>
-        <p class="meta mono">{VERSION && `v${VERSION} · `}{t.hero.platforms}</p>
+        <p class="meta mono">{VERSION && `v${VERSION} · `}{dl.systems.all}</p>
       </div>
 
       <div class="hero-scene"><Swimmer lang={lang} /></div>
@@ -160,6 +221,17 @@ const download = (
       </div>
     </section>
 
+    <section class="section" id="strokes">
+      <div class="wrap">
+        <div class="section-head">
+          <p class="eyebrow">{t.strokes.eyebrow}</p>
+          <h2>{t.strokes.title}</h2>
+          <p class="lede">{t.strokes.lede}</p>
+        </div>
+        <StrokeDemo lang={lang} />
+      </div>
+    </section>
+
     <section class="section" id="model">
       <div class="wrap model">
         <div>
@@ -190,22 +262,50 @@ const download = (
       <Waves fill="rgba(90,200,250,.10)" height={80} flip />
       <Bubbles count={22} />
       <div class="wrap download-inner">
-        <p class="eyebrow">{VERSION ? t.download.version(VERSION) : t.download.latest} · {t.download.system}</p>
-        <h2>{t.download.title}</h2>
-        <p class="lede">{t.download.lede}</p>
-        <div class="cta">
-          <a class="btn btn-primary" href={INSTALLER_URL}><Fragment set:html={download} />{t.download.installer}</a>
-          <a class="btn btn-ghost" href={ZIP_URL}>{t.download.zip}</a>
-        </div>
-        <ol class="install">
-          {t.download.stepsHtml.map((s, i) => (
-            <li><span class="n mono">{String(i + 1).padStart(2, "0")}</span><p set:html={s} /></li>
-          ))}
-        </ol>
-        <p class="platforms mono">
-          <span class="on">{t.download.windows}</span><span>{t.download.linuxSoon}</span><span>{t.download.macSoon}</span>
-          <a href={RELEASES_URL}>{t.download.allReleases}</a>
+        <p class="eyebrow">
+          {VERSION ? dl.version(VERSION) : dl.latest}{" · "}
+          {OSES.map((os) => <span data-os-only={os}>{dl.systems[os]}</span>)}
+          <span data-os-only="mobile">{dl.systems.all}</span>
         </p>
+        <h2>{dl.title}</h2>
+        <p class="lede">{dl.lede}</p>
+        <p class="mobile-note" data-os-only="mobile">{dl.mobileNote}</p>
+        {buttons.map((b) => (
+          <div class="cta" data-os-only={b.os}>
+            <a class="btn btn-primary" href={b.main}><Fragment set:html={download} />{dl.forOs(OS_NAMES[b.os])}</a>
+            {b.alt && <a class="btn btn-ghost" href={b.alt.href}>{b.alt.label}</a>}
+          </div>
+        ))}
+
+        <div class="all-downloads">
+          <h3 class="eyebrow">{dl.allTitle}</h3>
+          <ul class="systems">
+            {allDownloads.map((s) => (
+              <li data-sys={s.os}>
+                <span class="sys mono">{dl.systems[s.os]}</span>
+                {s.files.map((f) => (
+                  <a href={f.href}><span class="sr-only">{OS_NAMES[s.os]}: </span>{f.label}</a>
+                ))}
+              </li>
+            ))}
+          </ul>
+        </div>
+
+        <div class="notes">
+          <h3 class="eyebrow">{dl.installTitle}</h3>
+          {OSES.map((os) => (
+            <details name="install-notes" data-sys={os} open={os === "windows"}>
+              <summary>{dl.install[os].title}</summary>
+              <ol class="install">
+                {dl.install[os].stepsHtml.map((s, i) => (
+                  <li><span class="n mono">{String(i + 1).padStart(2, "0")}</span><p set:html={s} /></li>
+                ))}
+              </ol>
+            </details>
+          ))}
+        </div>
+
+        <p class="platforms mono"><a href={RELEASES_URL}>{dl.allReleases}</a></p>
       </div>
     </section>
     <section class="section contact" id="contact">
@@ -237,6 +337,15 @@ const download = (
 <script>
   import { mountWater } from "../scripts/water";
   document.querySelectorAll<HTMLCanvasElement>("canvas.water").forEach(mountWater);
+
+  // Open the install notes for the visitor's system (none on a phone). Without
+  // a detected system the static markup keeps Windows open.
+  const os = document.documentElement.dataset.os;
+  if (os) {
+    document.querySelectorAll<HTMLDetailsElement>("details[data-sys]").forEach((d) => {
+      d.open = d.dataset.sys === os;
+    });
+  }
 </script>
 
 <style>
@@ -276,7 +385,7 @@ const download = (
   .tools { display: flex; align-items: center; gap: 12px; }
   :global(html[data-motion="off"]) .hint { display: none; }
   .links { display: flex; gap: 30px; }
-  .links a { color: var(--muted); text-decoration: none; font-size: 15px; transition: color 0.2s; }
+  .links a { color: var(--muted); text-decoration: none; font-size: 15px; white-space: nowrap; transition: color 0.2s; }
   .links a:hover { color: var(--ink); }
 
   .hero-copy { padding-top: clamp(16px, 4vh, 64px); display: grid; gap: 20px; justify-items: start; }
@@ -426,24 +535,82 @@ const download = (
   .download-inner { position: relative; display: grid; gap: 20px; justify-items: center; text-align: center; padding-top: 40px; }
   .download h2 { font-size: clamp(48px, 7vw, 92px); letter-spacing: -0.04em; }
   .download .cta { justify-content: center; margin-top: 10px; }
-  .install {
+  .mobile-note {
+    margin: 0;
+    max-width: 34em;
+    padding: 12px 18px;
+    border: 1px solid rgba(140, 240, 208, 0.35);
+    border-radius: 14px;
+    color: var(--ink);
+    font-size: 15.5px;
+  }
+
+  /* Every download, by system. The visitor's system gets the mint dot. */
+  .all-downloads, .notes { width: min(100%, 720px); margin-top: 26px; display: grid; gap: 14px; }
+  .systems {
     list-style: none;
-    margin: 26px 0 0;
+    margin: 0;
     padding: 0;
     display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    border-top: 1px solid var(--line);
+    border-bottom: 1px solid var(--line);
+  }
+  .systems li { display: grid; gap: 6px; align-content: start; justify-items: center; padding: 18px 10px; }
+  .systems li + li { border-left: 1px solid var(--line); }
+  .sys { font-size: 12.5px; color: var(--muted); }
+  .systems a { font-weight: 600; text-decoration: none; }
+  .systems a:hover { text-decoration: underline; }
+  .systems a:focus-visible { outline: 2px solid var(--mint); outline-offset: 3px; border-radius: 4px; }
+  :global(html[data-os="windows"]) [data-sys="windows"] .sys,
+  :global(html[data-os="linux"]) [data-sys="linux"] .sys,
+  :global(html[data-os="macos"]) [data-sys="macos"] .sys { color: var(--ink); }
+  :global(html[data-os="windows"]) [data-sys="windows"] .sys::before,
+  :global(html[data-os="linux"]) [data-sys="linux"] .sys::before,
+  :global(html[data-os="macos"]) [data-sys="macos"] .sys::before { content: "● "; color: var(--mint); }
+
+  /* Install notes: one collapsible row per system. */
+  .notes { text-align: left; gap: 0; }
+  .notes h3 { margin-bottom: 14px; text-align: center; }
+  .notes details { border-top: 1px solid var(--line); }
+  .notes details:last-child { border-bottom: 1px solid var(--line); }
+  .notes summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 16px 4px;
+    font: 600 18px/1.3 var(--display);
+    cursor: pointer;
+    list-style: none;
+    transition: color 0.2s;
+  }
+  .notes summary::-webkit-details-marker { display: none; }
+  .notes summary::after {
+    content: "+";
+    font: 400 22px/1 var(--mono);
+    color: var(--accent);
+    transition: transform 0.25s ease;
+  }
+  .notes details[open] summary::after { transform: rotate(45deg); }
+  .notes summary:hover { color: var(--accent); }
+  .notes summary:focus-visible { outline: 2px solid var(--mint); outline-offset: 3px; border-radius: 6px; }
+
+  .install {
+    list-style: none;
+    margin: 0 0 20px;
+    padding: 0 4px;
+    display: grid;
     gap: 10px;
-    max-width: 640px;
     text-align: left;
     color: var(--muted);
     font-size: 15.5px;
   }
   .install li { display: grid; grid-template-columns: 34px 1fr; }
   .install .n { color: var(--accent); font-size: 12.5px; padding-top: 3px; }
-  .install p { margin: 0; }
+  .install p { margin: 0; overflow-wrap: anywhere; }
   .install :global(b) { color: var(--ink); font-weight: 600; }
   .platforms { display: flex; flex-wrap: wrap; justify-content: center; gap: 22px; font-size: 12.5px; color: var(--muted); margin: 20px 0 0; }
-  .platforms .on { color: var(--ink); }
-  .platforms .on::before { content: "● "; color: var(--mint); }
 
   /* ---------- contact ---------- */
   .contact-grid { display: grid; grid-template-columns: 1.1fr 1fr; gap: 20px clamp(40px, 7vw, 100px); align-items: start; }
@@ -480,8 +647,14 @@ const download = (
   .license-note p { margin: 0; }
   .license-note p:last-child { color: var(--muted); }
 
-  @media (max-width: 960px) {
+  /* Six links plus the switches: tighten first, then fall back to the logo and switches. */
+  @media (max-width: 1240px) {
+    .links, .nav-end { gap: 20px; }
+  }
+  @media (max-width: 1100px) {
     .links { display: none; }
+  }
+  @media (max-width: 960px) {
     .lane { grid-template-columns: 1fr; gap: 10px; }
     .stat { justify-items: start; text-align: left; }
     .steps { grid-template-columns: 1fr 1fr; }
@@ -493,5 +666,7 @@ const download = (
   }
   @media (max-width: 560px) {
     .steps { grid-template-columns: 1fr; }
+    .systems { grid-template-columns: 1fr; }
+    .systems li + li { border-left: 0; border-top: 1px solid var(--line); }
   }
 </style>

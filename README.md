@@ -1,7 +1,12 @@
 # Hydrodrag
 
-See where a swimmer's drag comes from. Pose a 3D body in the water, set speed and depth, and a live heatmap shows which body parts create the most resistance.
+See where a swimmer's drag comes from. Pose a 3D body in the water, set speed and depth, and a live heatmap shows which body parts create the most resistance. Or play a whole stroke and watch drag and propulsion change through the cycle.
 
+- **Stroke cycles**: freestyle, backstroke, breaststroke, butterfly and the underwater dolphin kick, animated, with a timeline (play, scrub, 0.25×–1×) and drag and propulsion plotted through the cycle
+- **Propulsion** shown in its own colour on the body, with cycle averages, peak drag and the cost of the recovery and breathing
+- **Edit strokes**: move a joint slider to set a keyframe at the playhead, drag keyframes along the timeline, save and share strokes as JSON
+- **Optional physics**: hand lift (sculling), added mass, and free speed (the swimmer speeds up and slows down through the cycle)
+- **Compare two strokes**: pin one cycle and overlay it
 - **Live drag heatmap** on the body surface, or coloured per segment
 - **15-segment body** with anatomical joint limits (neck, spine, shoulders, elbows, wrists, hips, knees, ankles), mirror mode
 - **Drag breakdown** per body part: form (pressure), wave, skin friction
@@ -17,12 +22,24 @@ From [hydrodrag.luisvarela.dev](https://hydrodrag.luisvarela.dev) or the [latest
 
 - **`hydrodrag-setup-windows-x64.exe`** (recommended): installs for your user only, with no admin rights needed. It adds Hydrodrag to the Start menu, so Windows search finds it, and can add a desktop shortcut. Uninstall from *Settings → Apps*.
 - **`hydrodrag-windows-x64.zip`**: portable. Extract it anywhere and run `hydrodrag.exe`.
+- **`hydrodrag-linux-x86_64.AppImage`** (Linux): one file that runs on most distros (glibc 2.35 or newer, so Ubuntu 22.04, Debian 12, Fedora 36 and later). Make it executable and run it: `chmod +x hydrodrag-linux-x86_64.AppImage && ./hydrodrag-linux-x86_64.AppImage`. Tools like Gear Lever or AppImageLauncher add it to your app menu.
+- **`hydrodrag-linux-x64.tar.gz`** (Linux): the plain binary, with a `.desktop` file and icon if you want to install it yourself.
+- **`hydrodrag-macos-universal.dmg`** (macOS 11 or newer, Apple silicon and Intel): open it and drag Hydrodrag into Applications.
 
-The app isn't code-signed yet, so Windows SmartScreen may warn the first time: click **More info → Run anyway**.
+The app isn't code-signed yet:
+
+- **Windows**: SmartScreen may warn the first time. Click **More info → Run anyway**.
+- **macOS**: the first time, right-click the app and choose **Open**, then **Open** again. Or try to open it, then go to *System Settings → Privacy & Security* and click **Open Anyway**.
+
+Saved scenarios and strokes go to `%APPDATA%\Hydrodrag` on Windows, `~/.config/Hydrodrag` on Linux and `~/Library/Application Support/Hydrodrag` on macOS.
 
 ## Build from source
 
-Requires [Rust](https://rustup.rs) (stable). On Windows you also need the Visual Studio C++ build tools.
+Requires [Rust](https://rustup.rs) (stable). On Windows you also need the Visual Studio C++ build tools. On macOS, the Xcode command line tools (`xcode-select --install`). On Linux, a C compiler and these libraries (Ubuntu / Debian names):
+
+```sh
+sudo apt install build-essential pkg-config libudev-dev libwayland-dev libxkbcommon-dev
+```
 
 Run these from the repository folder (the one with `Cargo.toml`), not its parent:
 
@@ -41,7 +58,18 @@ Needs [Inno Setup 6](https://jrsoftware.org/isinfo.php) (`winget install JRSoftw
 powershell -ExecutionPolicy Bypass -File packaging\windows\build-installer.ps1
 ```
 
-It writes `dist\hydrodrag-setup-windows-x64.exe` and `dist\hydrodrag-windows-x64.zip`. To change the icon, edit and run `python packaging/make_icon.py`. It regenerates the `.ico` embedded in the exe, the window icon and the website favicon.
+It writes `dist\hydrodrag-setup-windows-x64.exe` and `dist\hydrodrag-windows-x64.zip`.
+
+### Build the Linux and macOS packages
+
+```sh
+bash packaging/linux/build-appimage.sh   # on Linux: dist/hydrodrag-linux-x86_64.AppImage and .tar.gz
+bash packaging/macos/build-dmg.sh        # on a Mac: dist/hydrodrag-macos-universal.dmg
+```
+
+The Linux script downloads a pinned `appimagetool` and checks its hash. Build on the oldest distro you want to support: the binary needs its glibc or newer. The macOS script builds for Apple silicon and Intel, merges them with `lipo`, wraps the result in `Hydrodrag.app` and ad-hoc signs it.
+
+To change the icon, edit and run `python packaging/make_icon.py`. It regenerates the `.ico` embedded in the exe, the window icon, the website favicon, the Linux `.png` and the macOS `.icns`.
 
 ## Controls
 
@@ -51,6 +79,12 @@ It writes `dist\hydrodrag-setup-windows-x64.exe` and `dist\hydrodrag-windows-x64
 | Pan | Right- or middle-drag |
 | Zoom | Mouse wheel |
 | Highlight a body part | Hover its row in *Where the drag comes from*, or a joint slider |
+| Play / pause a stroke | Space, or the button under the 3D view |
+| Step through the cycle | ← / → (Shift: bigger steps), or click and drag on the chart |
+| Select / move a keyframe | Click / drag its diamond under the chart |
+| Edit a keyframe | Move any joint or body-position slider while the playhead is on it (or anywhere: a keyframe is added there) |
+
+`--stroke "Freestyle"` starts the app in stroke mode with that preset playing.
 
 ## The drag model
 
@@ -65,23 +99,29 @@ A real-time engineering estimate, **not CFD**. It's built for comparing poses; a
 
 Calibration: a 1.85 m, 78 kg swimmer in tight streamline at 2.0 m/s and 0.6 m depth gets about 58 N, inside the 50–80 N range reported for elite passive drag. At the surface the same pose gets about 30% more. Constants are in `crates/hydro_core/src/drag.rs`.
 
+
+### Strokes
+
+A stroke is a list of keyframes `(phase, pose, body position)` through one cycle. Joint rotations are interpolated with a Catmull-Rom spline built from slerps, so joints move smoothly through the keyframes. Each frame is solved **quasi-steadily**: every surface sample sees the swim speed plus its own velocity from the animation (finite differences), and the same pressure and friction model as above gives drag where the water slows the body and **propulsion** where a surface pushes water backwards. Optional terms: flat-plate **hand lift** by angle of attack, **added mass** `−C_a·ρ·V·d(w·v⊥)/dt` on the limbs (zero on average over a cycle), and **free speed**, which integrates `m·dv/dt = F` until the cycle repeats. The whole cycle (96 phases) is analysed in the background in about 0.3 s.
+
+Quasi-steady models ignore vortices and wakes, so they over-count the drag of fast limbs and under-count kick propulsion. Freestyle balances at about 1.6 m/s, close to real; the other strokes come out slower than real swimmers in free-speed mode. Read the curves for *where* drag and thrust happen, not as calibrated totals. `cargo run -p hydro_core --release --example strokes` prints the numbers for every preset.
 ## Project layout
 
 ```
 crates/hydro_core   body model, kinematics, drag solver (no rendering; unit tested)
 crates/hydro_app    Bevy + egui desktop app
 landing/            landing page (Astro, deployed to Cloudflare Pages)
-packaging/          app icon generator, Windows installer (Inno Setup)
+packaging/          app icon generator; Windows installer (Inno Setup), Linux AppImage, macOS .app / .dmg
 .github/workflows   CI, tagged releases, landing deploy
 ```
 
 ## Releasing
 
 ```sh
-git tag v0.1.0 && git push origin v0.1.0
+git tag v0.2.0 && git push origin v0.2.0
 ```
 
-The `release` workflow tests, builds the installer and the portable zip, and attaches both to a GitHub Release. The landing page's buttons point at `releases/latest/download/...`, so they always serve the newest version. Bump `version` in the root `Cargo.toml` before tagging; the installer and the landing page both read it.
+The `release` workflow tests, then builds on Windows (installer and portable zip), Ubuntu 22.04 (AppImage and tar.gz) and macOS (universal dmg), and attaches all five files to a GitHub Release. The landing page's buttons point at `releases/latest/download/...`, so they always serve the newest version. Bump `version` in the root `Cargo.toml` before tagging; the installer, the Linux and macOS packages and the landing page all read it. The `ci` workflow builds on all three systems for every pull request.
 
 ## Landing page
 
@@ -127,8 +167,8 @@ gh attestation verify hydrodrag-setup-windows-x64.exe --repo LuisVarel4/Hydrodra
 
 ## Roadmap
 
-- v0.2: animated stroke cycles (free, back, breast, fly) with a timeline and drag-through-the-stroke chart
-- Linux and macOS builds
+- Calibrate the stroke physics against published active-drag and hand-force data (see [docs/V2-PLAN.md](docs/V2-PLAN.md), "Status")
+- Signed macOS and Windows builds
 - Drag joints directly in the 3D view
 - WASM web demo on the landing page
 

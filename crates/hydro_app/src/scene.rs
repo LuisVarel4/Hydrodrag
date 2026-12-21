@@ -35,6 +35,8 @@ impl Plugin for ScenePlugin {
 pub struct UiMargins {
     pub left: f32,
     pub right: f32,
+    /// Timeline panel under the 3D view (stroke mode).
+    pub bottom: f32,
 }
 
 #[derive(Component)]
@@ -154,7 +156,8 @@ fn apply_viewport(
     let (w, h) = (window.physical_width(), window.physical_height());
     let left = ((margins.left * scale) as u32).min(w.saturating_sub(64));
     let right = ((margins.right * scale) as u32).min(w.saturating_sub(left + 64));
-    let size = UVec2::new(w.saturating_sub(left + right).max(1), h.max(1));
+    let bottom = ((margins.bottom * scale) as u32).min(h.saturating_sub(64));
+    let size = UVec2::new(w.saturating_sub(left + right).max(1), h.saturating_sub(bottom).max(1));
     let vp = Viewport { physical_position: UVec2::new(left, 0), physical_size: size, ..default() };
     if camera.viewport.as_ref().map(|v| (v.physical_position, v.physical_size))
         != Some((vp.physical_position, vp.physical_size))

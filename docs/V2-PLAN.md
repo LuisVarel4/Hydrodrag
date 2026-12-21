@@ -11,6 +11,25 @@ v1 answers "how much drag does this **pose** make?". v2 answers "how much drag, 
 
 Out of scope for v2: full CFD, swimmer-specific motion capture, multiplayer or cloud features.
 
+## Status (branch `v2`, December 2026)
+
+| Milestone | State | Where |
+|---|---|---|
+| S1 keyframes, interpolation, playback | Done | `hydro_core/src/stroke.rs` (quaternion Catmull-Rom built from slerps), timeline in `hydro_app/src/timeline.rs` |
+| S2 motion-aware forces, propulsion colour | Done | `motion_at` + `solve_frame`; violet-to-magenta scale for thrust in the heatmap and segment colours |
+| S3 background cycle precompute, chart, averages | Done | `analyze_cycle` (96 phases, about 0.3 s) on Bevy's `AsyncComputeTaskPool` |
+| S4 five presets | Done, first pass | `hydro_core/src/stroke_presets.rs`. Arms are authored as segment directions and solved with a small IK; tuned against stick-figure renders, not yet against video |
+| S5 keyframe editing, save/share | Done | Sliders write a keyframe at the playhead; add/delete/drag keyframes on the timeline; strokes saved as JSON in `<config>/Hydrodrag/strokes`, copy/paste JSON |
+| S6 hand lift, added mass, free speed | Done | `Dynamics` in `drag.rs`; free speed integrates `m·dv/dt = F` until the cycle repeats |
+| S7 compare strokes | Done in the app | Pin a cycle as reference: its net-drag curve is overlaid and every average shows the difference |
+| S7 landing demo | Done | "Stroke cycles" section: `landing/src/components/StrokeDemo.astro`, data in `landing/src/data/strokes.json` from `cargo run -p hydro_core --release --example strokes -- json` (rerun after changing presets) |
+| P1–P4 | Done (P3 untested on a Mac) | `packaging/linux`, `packaging/macos`, workflows, landing OS detection |
+| P5 signing | Not started | Needs certificates |
+
+What the first numbers say (`cargo run -p hydro_core --release --example strokes`): freestyle at 50 cycles/min balances at about 1.6 m/s in free-speed mode, close to the 1.8 m/s preset. Backstroke, butterfly, breaststroke and the dolphin kick come out too slow in free-speed mode (0.1–1.2 m/s): the quasi-steady model over-counts the drag of fast-moving limbs and under-counts kick and sculling propulsion (no vortex or wake effects). Treat the cycle *shape* (where drag and thrust happen) as the useful output, and the absolute balance as uncalibrated. Next steps: calibrate limb drag against published active-drag ranges, and compare hand-force timing with quasi-steady hand-force studies.
+
+Known issue: freestyle and butterfly show a one-sample propulsion spike (about 1100 N) in the middle of the pull. Through the catch the preset IK holds the shoulder against its joint limit (−60°) and misses the authored arm direction. At the next keyframe it finds a different solution that does reach it, so the arm turns a long way between two keyframes and the hand sweeps through the water fast. The fix belongs in the preset authoring (`solve_arm` and the arm tables in `stroke_presets.rs`): author catch directions the shoulder can reach within its limits, or pick the reachable solution from the start of the pull. Strokes edited by hand don't have this problem.
+
 ---
 
 ## Part 1: stroke cycles
@@ -89,7 +108,7 @@ Out of scope for v2: full CFD, swimmer-specific motion capture, multiplayer or c
 
 Turn on the commented-out matrix entries in `.github/workflows/release.yml`:
 
-- `ubuntu-22.04`: install `libasound2-dev libudev-dev libwayland-dev libxkbcommon-dev`, build, then package with `linuxdeploy` / `appimagetool`.
+- `ubuntu-22.04`: install `libudev-dev libwayland-dev libxkbcommon-dev` (no ALSA: the app is built without audio), build, then package with `appimagetool` (`packaging/linux/build-appimage.sh`).
 - `macos-14`: build both targets, `lipo`, bundle, `.dmg`.
 - Add Linux and macOS jobs to `ci.yml` so every pull request compiles on all three OSes.
 

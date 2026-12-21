@@ -7,6 +7,9 @@ Writes:
   crates/hydro_app/assets/icon64.rgba       raw RGBA for the window/taskbar icon
   landing/public/favicon.svg                vector version for the website
   landing/public/icon-512.png               apple-touch / social icon
+  packaging/linux/hydrodrag.png             Linux app icon, 512 px (.desktop / AppImage)
+  packaging/linux/hydrodrag-256.png         Linux app icon, 256 px
+  packaging/macos/hydrodrag.icns            macOS app icon (16..1024 px)
 
 The drawing: a streamlined body (NACA-style teardrop) with the app's heatmap
 gradient, hot at the leading edge, and two flow lines bending around it.
@@ -155,9 +158,30 @@ def main():
 
     public = ROOT / "landing/public"
     public.mkdir(parents=True, exist_ok=True)
-    (public / "favicon.svg").write_text(svg(), encoding="utf-8")
+    (public / "favicon.svg").write_text(svg(), encoding="utf-8", newline="\n")
     render(512).save(public / "icon-512.png")
+
+    linux = ROOT / "packaging/linux"
+    linux.mkdir(parents=True, exist_ok=True)
+    render(512).save(linux / "hydrodrag.png", optimize=True)
+    render(256).save(linux / "hydrodrag-256.png", optimize=True)
+
+    # macOS icons sit inside a transparent margin (Apple's grid: an 824 px
+    # shape on a 1024 px canvas), so the Dock shows it the same size as others.
+    macos = ROOT / "packaging/macos"
+    macos.mkdir(parents=True, exist_ok=True)
+    sizes = [16, 32, 64, 128, 256, 512, 1024]
+    mac = [mac_icon(px) for px in sizes]
+    mac[-1].save(macos / "hydrodrag.icns", append_images=mac[:-1])
     print("icons written")
+
+
+def mac_icon(px: int) -> Image.Image:
+    inner = round(px * 824 / 1024)
+    canvas = Image.new("RGBA", (px, px), (0, 0, 0, 0))
+    off = (px - inner) // 2
+    canvas.paste(render(inner), (off, off))
+    return canvas
 
 
 if __name__ == "__main__":

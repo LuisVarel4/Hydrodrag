@@ -30,10 +30,13 @@ fn draw_forces(sim: Res<Sim>, view: Res<ViewOptions>, mut gizmos: Gizmos) {
     if !view.show_forces {
         return;
     }
-    let total = sim.report.drag_n.abs().max(1.0);
+    // Mid-stroke the net drag can be near zero while limbs carry big forces:
+    // judge "matters" against all the drag, and draw stroke forces shorter.
+    let total = sim.report.drag_n.abs().max(sim.report.resistive_n).max(1.0);
+    let scale = if sim.mode == crate::sim::Mode::Stroke { view.force_scale * 0.4 } else { view.force_scale };
     for i in 0..SEGMENT_COUNT {
         let f = sim.report.segments[i].total();
-        let len = f.length() * view.force_scale;
+        let len = f.length() * scale;
         let hl = view.highlight == Some(i) || view.selected == Some(i);
         // Only the forces that matter (≥ 6 % of the total), unless highlighted.
         if len < 0.01 || (f.length() < 0.06 * total && !hl) {
@@ -41,7 +44,7 @@ fn draw_forces(sim: Res<Sim>, view: Res<ViewOptions>, mut gizmos: Gizmos) {
         }
         let start = segment_anchor(&sim, i);
         let color = if hl { Color::srgb(1.0, 1.0, 0.3) } else { Color::srgb(1.0, 0.45, 0.15) };
-        gizmos.arrow(start, start + f * view.force_scale, color).with_tip_length(len.clamp(0.02, 0.07));
+        gizmos.arrow(start, start + f * scale, color).with_tip_length(len.clamp(0.02, 0.07));
     }
 }
 
@@ -66,7 +69,8 @@ fn draw_joints(sim: Res<Sim>, view: Res<ViewOptions>, mut gizmos: Gizmos) {
 
 /// Streaks drifting past the swimmer at a speed proportional to the swim speed.
 fn draw_flow(sim: Res<Sim>, view: Res<ViewOptions>, time: Res<Time>, mut gizmos: Gizmos) {
-    let speed = sim.scenario.speed_mps;
+    // The solved speed: the stroke's (possibly varying) speed in stroke mode.
+    let speed = sim.report.speed_mps;
     if !view.show_flow || speed <= 0.01 {
         return;
     }

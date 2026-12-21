@@ -10,8 +10,9 @@ use crate::body_render::heat_color32;
 use crate::camera::OrbitCamera;
 use crate::flow_viz::segment_anchor;
 use crate::scene::{MainCamera, UiMargins};
-use crate::sim::{ColorMode, Sim, ViewOptions, curve_speeds};
+use crate::sim::{ColorMode, Mode, Sim, ViewOptions, curve_speeds};
 use crate::storage;
+use crate::timeline::{self, StrokeUi};
 
 pub struct UiPlugin;
 
@@ -29,6 +30,9 @@ struct UiState {
     status: Option<(String, f64)>,
     styled: bool,
     fps: f32,
+    /// Joint sliders edit both sides at once while editing a stroke keyframe.
+    stroke_symmetric: bool,
+    stroke: StrokeUi,
 }
 
 impl Default for UiState {
@@ -40,14 +44,16 @@ impl Default for UiState {
             status: None,
             styled: false,
             fps: 60.0,
+            stroke_symmetric: false,
+            stroke: StrokeUi::default(),
         }
     }
 }
 
-const PRESSURE_C: Color32 = Color32::from_rgb(235, 125, 55);
+pub(crate) const PRESSURE_C: Color32 = Color32::from_rgb(235, 125, 55);
 const WAVE_C: Color32 = Color32::from_rgb(80, 205, 195);
 const FRICTION_C: Color32 = Color32::from_rgb(125, 160, 215);
-const ACCENT: Color32 = Color32::from_rgb(90, 200, 250);
+pub(crate) const ACCENT: Color32 = Color32::from_rgb(90, 200, 250);
 
 #[allow(clippy::too_many_arguments)]
 fn ui_system(
@@ -79,8 +85,39 @@ fn ui_system(
         egui::UiBuilder::new().layer_id(egui::LayerId::background()).max_rect(ctx.viewport_rect()),
     );
 
+    let stroke_mode = sim.mode == Mode::Stroke;
     let mut scenario = sim.scenario.clone();
+    // In stroke mode the pose and attitude sliders show (and edit) the stroke at the playhead.
+    let keyframe = if stroke_mode {
+        let (p, a) = sim.stroke.pose_at_playhead();
+        scenario.pose = p.clone();
+        scenario.attitude = a;
+        scenario.speed_mps = sim.stroke.stroke.speed_mps;
+        Some((p, a))
+    } else {
+        None
+    };
     let mut hover: Option<usize> = None;
+    let mut status: Option<String> = None;
+    // Space plays / pauses, arrows step through the cycle.
+    if stroke_mode && !ctx.egui_wants_keyboard_input() {
+        ctx.input(|i| {
+            if i.key_pressed(egui::Key::Space) {
+                sim.stroke.playing = !sim.stroke.playing;
+            }
+            let step = if i.modifiers.shift { 0.1 } else { 1.0 / 96.0 };
+            if i.key_pressed(egui::Key::ArrowRight) {
+                sim.stroke.phase = (sim.stroke.phase + step).rem_euclid(1.0);
+                sim.stroke.playing = false;
+                sim.dirty = true;
+            }
+            if i.key_pressed(egui::Key::ArrowLeft) {
+                sim.stroke.phase = (sim.stroke.phase - step).rem_euclid(1.0);
+                sim.stroke.playing = false;
+                sim.dirty = true;
+            }
+        });
+    }
 
     // ---------------- Left: controls ----------------
     let left = egui::Panel::left("controls")
@@ -93,11 +130,25 @@ fn ui_system(
                 ui.label(RichText::new("Swimmer drag visualizer").weak());
                 ui.separator();
 
-                scenario_section(ui, &mut scenario, &mut sim);
-                swim_section(ui, &mut scenario);
-                joints_section(ui, &mut scenario, &mut st, &mut hover, &mut view);
-                body_section(ui, &mut scenario);
-                storage_section(ui, &mut scenario, &mut st, now, &ctx);
+                mode_switch(ui, &mut sim);
+                if stroke_mode {
+                    timeline::stroke_section(ui, &mut sim);
+                    keyframe_attitude_section(ui, &mut scenario, &sim);
+                    let mut sym = st.stroke_symmetric;
+                    joints_section(ui, &mut scenario, &mut sym, &mut hover, &mut view, true);
+                    st.stroke_symmetric = sym;
+                    body_section(ui, &mut scenario);
+                    let ctx2 = ctx.clone();
+                    status = timeline::stroke_storage_section(ui, &mut sim, &mut st.stroke, &ctx2);
+                } else {
+                    scenario_section(ui, &mut scenario, &mut sim);
+                    swim_section(ui, &mut scenario);
+                    let mut sym = st.symmetric;
+                    joints_section(ui, &mut scenario, &mut sym, &mut hover, &mut view, false);
+                    st.symmetric = sym;
+                    body_section(ui, &mut scenario);
+                    storage_section(ui, &mut scenario, &mut st, now, &ctx);
+                }
                 ui.add_space(20.0);
             });
         })
@@ -112,12 +163,19 @@ fn ui_system(
         .show(&mut root, |ui| {
             egui::ScrollArea::vertical().show(ui, |ui| {
                 ui.add_space(6.0);
-                totals_section(ui, &mut sim);
-                ui.separator();
-                segments_section(ui, &sim, &mut hover, &mut view);
-                ui.separator();
-                curve_section(ui, &sim);
-                ui.separator();
+                if stroke_mode {
+                    timeline::stroke_totals(ui, &sim);
+                    ui.separator();
+                    timeline::stroke_segments(ui, &sim, &mut st.stroke, &mut hover);
+                    ui.separator();
+                } else {
+                    totals_section(ui, &mut sim);
+                    ui.separator();
+                    segments_section(ui, &sim, &mut hover, &mut view);
+                    ui.separator();
+                    curve_section(ui, &sim);
+                    ui.separator();
+                }
                 view_section(ui, &mut view, &mut orbit);
                 ui.add_space(20.0);
             });
@@ -126,13 +184,54 @@ fn ui_system(
         .rect
         .width();
 
+    // ---------------- Bottom: stroke timeline ----------------
+    let bottom = if stroke_mode {
+        egui::Panel::bottom("timeline")
+            .resizable(true)
+            .default_size(200.0)
+            .show(&mut root, |ui| timeline::timeline_panel(ui, &mut sim, &mut st.stroke))
+            .response
+            .rect
+            .height()
+    } else {
+        0.0
+    };
+
     margins.left = left;
     margins.right = right;
+    margins.bottom = bottom;
+    if let Some(msg) = status {
+        st.status = Some((msg, now));
+    }
     if view.highlight != hover {
         view.highlight = hover;
     }
 
     // Apply edits.
+    if let Some((kpose, katt)) = keyframe {
+        // A changed slider writes the playhead's keyframe (adding one if needed).
+        if scenario.pose != kpose || scenario.attitude != katt {
+            let phase = sim.stroke.phase;
+            let mut pose = scenario.pose.clone();
+            pose.clamp();
+            sim.stroke.stroke.set_keyframe(phase, pose, scenario.attitude);
+            sim.stroke.playing = false;
+            sim.stroke.touch();
+            sim.dirty = true;
+        }
+        if scenario.speed_mps != sim.stroke.stroke.speed_mps {
+            sim.stroke.stroke.speed_mps = scenario.speed_mps;
+            sim.stroke.touch();
+            sim.dirty = true;
+        }
+        // The pose-mode scenario keeps its own pose; only the body is shared.
+        scenario.pose = sim.scenario.pose.clone();
+        scenario.attitude = sim.scenario.attitude;
+        scenario.speed_mps = sim.scenario.speed_mps;
+        if scenario.body != sim.scenario.body {
+            sim.stroke.touch();
+        }
+    }
     if scenario != sim.scenario {
         if scenario.body != sim.scenario.body {
             sim.body_dirty = true;
@@ -141,7 +240,7 @@ fn ui_system(
         sim.dirty = true;
     }
 
-    overlay(&ctx, &sim, &view, &camera, left, right);
+    overlay(&ctx, &sim, &view, &camera, left, right, bottom);
     ctx.layer_painter(egui::LayerId::new(egui::Order::Background, "fps".into())).text(
         egui::pos2(left + 10.0, 8.0),
         egui::Align2::LEFT_TOP,
@@ -155,7 +254,7 @@ fn ui_system(
         } else {
             let msg = msg.clone();
             egui::Area::new("status".into())
-                .anchor(egui::Align2::CENTER_BOTTOM, egui::vec2((left - right) * 0.5, -40.0))
+                .anchor(egui::Align2::CENTER_BOTTOM, egui::vec2((left - right) * 0.5, -40.0 - bottom))
                 .show(&ctx, |ui| {
                     egui::Frame::popup(ui.style()).show(ui, |ui| ui.label(msg));
                 });
@@ -164,7 +263,7 @@ fn ui_system(
     Ok(())
 }
 
-fn section<R>(ui: &mut Ui, title: &str, open: bool, add: impl FnOnce(&mut Ui) -> R) {
+pub(crate) fn section<R>(ui: &mut Ui, title: &str, open: bool, add: impl FnOnce(&mut Ui) -> R) {
     egui::CollapsingHeader::new(RichText::new(title).strong()).default_open(open).show(ui, add);
 }
 
@@ -222,22 +321,36 @@ fn swim_section(ui: &mut Ui, sc: &mut Scenario) {
     });
 }
 
-fn joints_section(ui: &mut Ui, sc: &mut Scenario, st: &mut UiState, hover: &mut Option<usize>, view: &mut ViewOptions) {
-    section(ui, "Joints", true, |ui| {
+fn joints_section(
+    ui: &mut Ui,
+    sc: &mut Scenario,
+    symmetric: &mut bool,
+    hover: &mut Option<usize>,
+    view: &mut ViewOptions,
+    keyframe: bool,
+) {
+    let title = if keyframe { "Joints (keyframe at the playhead)" } else { "Joints" };
+    section(ui, title, true, |ui| {
+        let mut changed = false;
         ui.horizontal(|ui| {
-            if ui.checkbox(&mut st.symmetric, "Symmetric").changed() && st.symmetric {
-                sc.pose.mirror_from(true);
+            let sym = ui.checkbox(symmetric, "Symmetric");
+            if keyframe {
+                sym.on_hover_text("Edit left and right together. Leave off for freestyle and backstroke.");
             }
-            if ui.button("Reset pose").clicked() {
+            if !keyframe && ui.button("Reset pose").clicked() {
                 sc.pose = Default::default();
                 sc.name = "Custom".into();
             }
         });
+        if keyframe {
+            ui.label(RichText::new("Moving a slider sets a keyframe at the playhead.").small().weak());
+        }
+        let st_symmetric = *symmetric;
         for (i, d) in SEGMENTS.iter().enumerate() {
-            if d.dofs.is_empty() || (st.symmetric && d.side == Side::Right) {
+            if d.dofs.is_empty() || (st_symmetric && d.side == Side::Right) {
                 continue;
             }
-            let name = if st.symmetric { d.joint.trim_end_matches(" L").to_string() } else { d.joint.to_string() };
+            let name = if st_symmetric { d.joint.trim_end_matches(" L").to_string() } else { d.joint.to_string() };
             let resp = egui::CollapsingHeader::new(name)
                 .id_salt(("joint", i))
                 .default_open(false)
@@ -254,8 +367,11 @@ fn joints_section(ui: &mut Ui, sc: &mut Scenario, st: &mut UiState, hover: &mut 
                             *hover = Some(i);
                         }
                         if sc.pose.angles[i][k] != before {
-                            sc.name = "Custom".into();
+                            if !keyframe {
+                                sc.name = "Custom".into();
+                            }
                             view.selected = Some(i);
+                            changed = true;
                         }
                     }
                 });
@@ -263,9 +379,38 @@ fn joints_section(ui: &mut Ui, sc: &mut Scenario, st: &mut UiState, hover: &mut 
                 *hover = Some(i);
             }
         }
-        if st.symmetric {
+        // Pose mode keeps the pose mirrored; a keyframe is mirrored only when edited,
+        // so asymmetric strokes are left alone until you change them.
+        if st_symmetric && (!keyframe || changed) {
             sc.pose.mirror_from(true);
         }
+    });
+}
+
+fn mode_switch(ui: &mut Ui, sim: &mut Sim) {
+    ui.horizontal(|ui| {
+        let before = sim.mode;
+        ui.selectable_value(&mut sim.mode, Mode::Pose, RichText::new("  Pose  ").strong())
+            .on_hover_text("One static pose: where does its drag come from?");
+        ui.selectable_value(&mut sim.mode, Mode::Stroke, RichText::new("  Stroke  ").strong())
+            .on_hover_text("A whole stroke cycle: drag and propulsion moment by moment");
+        if sim.mode != before {
+            sim.dirty = true;
+            sim.stroke.pose_cache = None;
+        }
+    });
+    ui.separator();
+}
+
+/// Depth and body angles of the keyframe at the playhead.
+fn keyframe_attitude_section(ui: &mut Ui, sc: &mut Scenario, sim: &Sim) {
+    section(ui, "Body position (keyframe)", false, |ui| {
+        ui.add(egui::Slider::new(&mut sc.attitude.depth_m, 0.0..=1.5).text("depth").suffix(" m").fixed_decimals(2))
+            .on_hover_text("Depth of the body's centre below the surface");
+        ui.add(egui::Slider::new(&mut sc.attitude.pitch_deg, -30.0..=30.0).text("pitch (head up +)").suffix("°"));
+        let roll_label = if sim.stroke.stroke.supine { "roll (on the back)" } else { "roll (left up +)" };
+        ui.add(egui::Slider::new(&mut sc.attitude.roll_deg, -90.0..=90.0).text(roll_label).suffix("°"));
+        ui.add(egui::Slider::new(&mut sc.attitude.yaw_deg, -30.0..=30.0).text("yaw").suffix("°"));
     });
 }
 
@@ -336,7 +481,7 @@ fn storage_section(ui: &mut Ui, sc: &mut Scenario, st: &mut UiState, now: f64, c
             if ui.button("Open folder").clicked() {
                 let dir = storage::dir();
                 let _ = std::fs::create_dir_all(&dir);
-                ctx.open_url(egui::OpenUrl::new_tab(format!("file:///{}", dir.display())));
+                storage::open_in_file_manager(&dir);
             }
         });
     });
@@ -555,7 +700,7 @@ fn curve_section(ui: &mut Ui, sim: &Sim) {
 }
 
 /// Smallest of 1, 2, 2.5, 5 × 10ⁿ that is ≥ x.
-fn nice_step(x: f32) -> f32 {
+pub(crate) fn nice_step(x: f32) -> f32 {
     let x = x.max(1e-3);
     let mag = 10f32.powf(x.log10().floor());
     for m in [1.0, 2.0, 2.5, 5.0, 10.0] {
@@ -639,6 +784,7 @@ fn overlay(
     camera: &Query<(&Camera, &GlobalTransform), With<MainCamera>>,
     left: f32,
     right: f32,
+    bottom: f32,
 ) {
     let Ok((cam, gt)) = camera.single() else { return };
     let painter = ctx.layer_painter(egui::LayerId::new(egui::Order::Background, "overlay".into()));
@@ -675,7 +821,7 @@ fn overlay(
     }
 
     let screen = ctx.viewport_rect();
-    let hint_pos = egui::pos2(left + (screen.width() - left - right) * 0.5, screen.bottom() - 14.0);
+    let hint_pos = egui::pos2(left + (screen.width() - left - right) * 0.5, screen.bottom() - bottom - 14.0);
     painter.text(
         hint_pos,
         egui::Align2::CENTER_BOTTOM,

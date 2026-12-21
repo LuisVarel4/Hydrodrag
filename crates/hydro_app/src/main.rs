@@ -7,6 +7,8 @@ mod flow_viz;
 mod scene;
 mod sim;
 mod storage;
+mod stroke_storage;
+mod timeline;
 mod ui;
 
 use bevy::prelude::*;
@@ -18,7 +20,12 @@ fn main() {
         .add_plugins(DefaultPlugins.set(WindowPlugin {
             primary_window: Some(Window {
                 title: "Hydrodrag: swimmer drag visualizer".into(),
+                // Created at scale factor 1, so on high-DPI screens (Retina,
+                // 4K) this is a logical size; the window is maximized anyway.
                 resolution: WindowResolution::new(1360, 800),
+                // Wayland app_id / X11 WM_CLASS: must match hydrodrag.desktop
+                // so the dock and taskbar show the app's name and icon.
+                name: cfg!(all(unix, not(target_os = "macos"))).then(|| "hydrodrag".into()),
                 ..default()
             }),
             ..default()

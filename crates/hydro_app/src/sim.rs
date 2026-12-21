@@ -1,17 +1,25 @@
 //! Simulation state shared by the UI, the renderer and the overlays.
 
 use bevy::prelude::*;
+use bevy::tasks::{AsyncComputeTaskPool, Task, block_on, poll_once};
 use hydro_core::{
-    BodyModel, BodyState, CurvePoint, DragReport, DragSolver, FlowParams, SEGMENT_COUNT, Scenario,
+    BodyModel, BodyState, CurvePoint, CycleOptions, CycleReport, DragReport, DragSolver, FlowParams, Pose,
+    SEGMENT_COUNT, Scenario, Stroke, analyze_cycle, motion_at, solve_frame, stroke_presets,
 };
 
 pub struct SimPlugin;
 
 impl Plugin for SimPlugin {
     fn build(&self, app: &mut App) {
-        app.insert_resource(Sim::new(initial_scenario()))
+        let mut sim = Sim::new(initial_scenario());
+        if let Some(stroke) = initial_stroke() {
+            sim.stroke.stroke = stroke;
+            sim.stroke.playing = true;
+            sim.mode = Mode::Stroke;
+        }
+        app.insert_resource(sim)
             .init_resource::<ViewOptions>()
-            .add_systems(PreUpdate, recompute);
+            .add_systems(PreUpdate, (advance_playback, recompute, cycle_tasks).chain());
     }
 }
 
@@ -29,6 +37,14 @@ fn initial_scenario() -> Scenario {
     sc
 }
 
+/// `--stroke "<name>"` from the command line starts in stroke mode.
+fn initial_stroke() -> Option<Stroke> {
+    let args: Vec<String> = std::env::args().collect();
+    let i = args.iter().position(|a| a == "--stroke")?;
+    let name = args.get(i + 1)?;
+    stroke_presets().into_iter().find(|s| s.name.eq_ignore_ascii_case(name))
+}
+
 /// Speeds for the drag-vs-speed curve (m/s).
 pub fn curve_speeds() -> Vec<f32> {
     (1..=15).map(|i| i as f32 * 0.2).collect()
@@ -43,8 +59,103 @@ pub struct Reference {
     pub curve: Vec<CurvePoint>,
 }
 
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Mode {
+    /// v1: one static pose.
+    Pose,
+    /// Animated stroke cycle with a timeline.
+    Stroke,
+}
+
+/// A cycle pinned for comparison.
+#[derive(Clone)]
+pub struct StrokeReference {
+    pub name: String,
+    pub cycle: CycleReport,
+}
+
+/// Stroke playback, editing and the background cycle analysis.
+pub struct StrokeSim {
+    pub stroke: Stroke,
+    /// Playhead, 0..1.
+    pub phase: f32,
+    pub playing: bool,
+    /// Playback speed: 1, 0.5 or 0.25.
+    pub slow_motion: f32,
+    pub looping: bool,
+    pub options: CycleOptions,
+    /// Bumped on every edit of the stroke or its options.
+    pub revision: u64,
+    pub cycle: Option<CycleReport>,
+    /// `(stroke revision, body revision)` the current cycle was computed for.
+    cycle_key: (u64, u64),
+    task: Option<(Task<CycleReport>, (u64, u64))>,
+    pub reference: Option<StrokeReference>,
+    /// The playhead's pose as joint angles (for the sliders), cached per frame key.
+    pub pose_cache: Option<((u64, u32), Pose, hydro_core::Attitude)>,
+}
+
+impl Default for StrokeSim {
+    fn default() -> Self {
+        Self {
+            stroke: stroke_presets().remove(0),
+            phase: 0.0,
+            playing: false,
+            slow_motion: 1.0,
+            looping: true,
+            options: CycleOptions::default(),
+            revision: 1,
+            cycle: None,
+            cycle_key: (0, 0),
+            task: None,
+            reference: None,
+            pose_cache: None,
+        }
+    }
+}
+
+impl StrokeSim {
+    /// Mark the stroke edited: the cycle chart will be recomputed.
+    pub fn touch(&mut self) {
+        self.revision += 1;
+        self.pose_cache = None;
+    }
+
+    pub fn is_computing(&self) -> bool {
+        self.task.is_some() || self.cycle.is_none()
+    }
+
+    /// Swimming speed at the playhead (varies through the cycle in free-speed mode).
+    pub fn speed_at_playhead(&self) -> f32 {
+        if self.options.free_speed {
+            if let Some(p) = self.cycle.as_ref().and_then(|c| c.at(self.phase)) {
+                return p.speed_mps;
+            }
+        }
+        self.stroke.speed_mps
+    }
+
+    /// Joint angles and attitude at the playhead (exact keyframe values on a keyframe).
+    pub fn pose_at_playhead(&mut self) -> (Pose, hydro_core::Attitude) {
+        let key = (self.revision, self.phase.to_bits());
+        if let Some((k, p, a)) = &self.pose_cache {
+            if *k == key {
+                return (p.clone(), *a);
+            }
+        }
+        let (p, a) = match self.stroke.keyframe_at(self.phase, 1e-4) {
+            Some(i) => (self.stroke.keyframes[i].pose.clone(), self.stroke.keyframes[i].attitude),
+            None => self.stroke.pose_at(self.phase),
+        };
+        self.pose_cache = Some((key, p.clone(), a));
+        (p, a)
+    }
+}
+
 #[derive(Resource)]
 pub struct Sim {
+    pub mode: Mode,
+    pub stroke: StrokeSim,
     pub scenario: Scenario,
     pub model: BodyModel,
     pub state: BodyState,
@@ -67,6 +178,8 @@ impl Sim {
         let model = BodyModel::new(scenario.body);
         let state = hydro_core::solve(&model, &scenario.pose, &scenario.attitude);
         let mut s = Self {
+            mode: Mode::Pose,
+            stroke: StrokeSim::default(),
             scenario,
             model,
             state,
@@ -93,6 +206,10 @@ impl Sim {
             self.body_dirty = false;
             self.body_revision += 1;
         }
+        if self.mode == Mode::Stroke {
+            self.recompute_stroke_frame();
+            return;
+        }
         self.scenario.pose.clamp();
         self.state = hydro_core::solve(&self.model, &self.scenario.pose, &self.scenario.attitude);
         let flow = self.flow();
@@ -101,6 +218,23 @@ impl Sim {
         self.report = self.solver.forces(&flow, None);
         self.dirty = false;
         self.revision += 1;
+    }
+
+    /// Solve the animated frame at the playhead.
+    fn recompute_stroke_frame(&mut self) {
+        let speed = self.stroke.speed_at_playhead();
+        let flow = FlowParams::with_speed(speed);
+        let motion = motion_at(&self.model, &self.stroke.stroke, self.stroke.phase);
+        self.report = solve_frame(&mut self.solver, &self.model, &motion, &flow, &self.stroke.options.dynamics);
+        self.state = motion.state;
+        self.dirty = false;
+        self.revision += 1;
+    }
+
+    pub fn pin_stroke_reference(&mut self) {
+        if let Some(cycle) = &self.stroke.cycle {
+            self.stroke.reference = Some(StrokeReference { name: self.stroke.stroke.name.clone(), cycle: cycle.clone() });
+        }
     }
 
     pub fn pin_reference(&mut self) {
@@ -117,6 +251,57 @@ impl Sim {
 fn recompute(mut sim: ResMut<Sim>) {
     if sim.dirty || sim.body_dirty {
         sim.recompute_now();
+    }
+}
+
+/// Move the playhead while playing.
+fn advance_playback(mut sim: ResMut<Sim>, time: Res<Time>) {
+    if sim.mode != Mode::Stroke || !sim.stroke.playing {
+        return;
+    }
+    let st = &mut sim.stroke;
+    let mut phase = st.phase + time.delta_secs() * st.slow_motion / st.stroke.period_s();
+    if phase >= 1.0 {
+        if st.looping {
+            phase = phase.fract();
+        } else {
+            phase = 0.0;
+            st.playing = false;
+        }
+    }
+    st.phase = phase;
+    sim.dirty = true;
+}
+
+/// Start the cycle analysis in the background whenever the stroke, its options
+/// or the body change, and collect the result when it is ready.
+fn cycle_tasks(mut sim: ResMut<Sim>) {
+    if sim.mode != Mode::Stroke && sim.stroke.task.is_none() {
+        return;
+    }
+    let key = (sim.stroke.revision, sim.body_revision);
+    if let Some((task, k)) = &mut sim.stroke.task {
+        if let Some(result) = block_on(poll_once(task)) {
+            let k = *k;
+            sim.stroke.task = None;
+            sim.stroke.cycle = Some(result);
+            sim.stroke.cycle_key = k;
+            // Free speed changes the frame's speed: redraw with the new curve.
+            sim.dirty = true;
+        } else {
+            return;
+        }
+    }
+    if sim.stroke.cycle_key != key || sim.stroke.cycle.is_none() {
+        if sim.mode != Mode::Stroke {
+            return;
+        }
+        let model = sim.model.clone();
+        let stroke = sim.stroke.stroke.clone();
+        let opts = sim.stroke.options;
+        let flow = FlowParams::with_speed(stroke.speed_mps);
+        let task = AsyncComputeTaskPool::get().spawn(async move { analyze_cycle(&model, &stroke, &flow, &opts) });
+        sim.stroke.task = Some((task, key));
     }
 }
 
