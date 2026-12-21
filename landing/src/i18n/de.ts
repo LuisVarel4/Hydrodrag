@@ -132,6 +132,14 @@ export const de: Dict = {
     } as Record<string, { name: string; description: string }>,
   },
 
+  video: {
+    eyebrow: "In Aktion",
+    title: "Knapp eine Minute in der App.",
+    lede: "Schwimmzüge in Echtzeit, die Kamera kreist um den Schwimmer, und der Widerstand jedes Körperteils ändert sich mit. Nichts ist beschleunigt.",
+    alt: "Bildschirmaufnahme von Hydrodrag: Ein 3D-Schwimmer durchläuft Kraul-, Schmetterlings-, Brust- und Rückenzyklen, der Körper ist nach Widerstand eingefärbt und die Diagramme aktualisieren sich.",
+    caption: "Aufgenommen mit Hydrodrag v0.2.0 unter Windows. Ohne Ton.",
+  },
+
   model: {
     eyebrow: "Das Modell",
     title: "Schnell genug, um deinen Händen zu folgen.",

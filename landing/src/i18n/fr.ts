@@ -132,6 +132,14 @@ export const fr: Dict = {
     } as Record<string, { name: string; description: string }>,
   },
 
+  video: {
+    eyebrow: "En action",
+    title: "Moins d'une minute dans l'app.",
+    lede: "Des nages en temps réel, la caméra qui tourne autour du nageur et la traînée de chaque partie du corps qui évolue. Rien n'est accéléré.",
+    alt: "Enregistrement d'écran de Hydrodrag : un nageur 3D enchaîne des cycles de crawl, papillon, brasse et dos, le corps coloré selon la traînée et les graphiques mis à jour.",
+    caption: "Enregistré avec Hydrodrag v0.2.0 sous Windows. Sans son.",
+  },
+
   model: {
     eyebrow: "Le modèle",
     title: "Assez rapide pour suivre vos mains.",

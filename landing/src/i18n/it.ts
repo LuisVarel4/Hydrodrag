@@ -132,6 +132,14 @@ export const it: Dict = {
     } as Record<string, { name: string; description: string }>,
   },
 
+  video: {
+    eyebrow: "Guardala in azione",
+    title: "Meno di un minuto nell'app.",
+    lede: "Bracciate in tempo reale, la telecamera che gira intorno al nuotatore e la resistenza di ogni parte del corpo mentre cambia. Niente è accelerato.",
+    alt: "Registrazione dello schermo di Hydrodrag: un nuotatore 3D esegue cicli di stile libero, delfino, rana e dorso mentre il corpo è colorato in base alla resistenza e i grafici si aggiornano.",
+    caption: "Registrato con Hydrodrag v0.2.0 su Windows. Senza audio.",
+  },
+
   model: {
     eyebrow: "Il modello",
     title: "Abbastanza veloce da seguire le tue mani.",

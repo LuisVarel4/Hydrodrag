@@ -139,6 +139,14 @@ export const en = {
     } as Record<string, { name: string; description: string }>,
   },
 
+  video: {
+    eyebrow: "See it running",
+    title: "Under a minute in the app.",
+    lede: "Strokes playing in real time, the camera moving around the swimmer, and the drag on every part of the body as it changes. Nothing here is sped up.",
+    alt: "Screen recording of Hydrodrag: a 3D swimmer goes through freestyle, butterfly, breaststroke and backstroke cycles while the body is colored by drag and the charts update.",
+    caption: "Recorded in Hydrodrag v0.2.0 on Windows. No sound.",
+  },
+
   model: {
     eyebrow: "The model",
     title: "Fast enough to follow your hands.",

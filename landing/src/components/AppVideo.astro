@@ -1,0 +1,92 @@
+---
+// A short screen recording of the app. It plays muted while on screen when the
+// animation switch is on; with it off it stays paused on its poster and the
+// controls are there to start it.
+import { useT, type Lang } from "../i18n";
+
+interface Props {
+  lang: Lang;
+}
+const t = useT(Astro.props.lang).video;
+---
+
+<figure class="video">
+  <div class="frame">
+    <video
+      class="app-video"
+      width="1600"
+      height="876"
+      poster="/demo-poster.jpg"
+      preload="none"
+      muted
+      loop
+      playsinline
+      controls
+      aria-label={t.alt}
+    >
+      <source src="/demo.mp4" type="video/mp4" />
+    </video>
+  </div>
+  <figcaption>{t.caption}</figcaption>
+</figure>
+
+<style>
+  .video { margin: 0; }
+  .frame {
+    border-radius: 10px;
+    border: 1px solid rgba(191, 233, 255, 0.14);
+    box-shadow: 0 40px 120px rgba(0, 0, 0, 0.55), 0 0 0 8px rgba(90, 200, 250, 0.03);
+    background: #061a27;
+    overflow: hidden;
+    line-height: 0;
+  }
+  video {
+    display: block;
+    width: 100%;
+    height: auto;
+    aspect-ratio: 1600 / 876;
+  }
+  figcaption {
+    margin-top: 14px;
+    color: var(--muted);
+    font-size: 15px;
+    text-align: center;
+  }
+</style>
+
+<script>
+  import { motionOn, onMotionChange } from "../motion";
+  document.querySelectorAll<HTMLVideoElement>("video.app-video").forEach((v) => {
+    let visible = false;
+    // Once someone plays or pauses it themselves, leave playback to them.
+    let userControlled = false;
+    let ours = false;
+    const sync = () => {
+      if (userControlled) return;
+      const want = visible && motionOn() && !document.hidden;
+      if (want === !v.paused) return;
+      // The play/pause event that follows is ours, not the visitor's.
+      ours = true;
+      if (want) v.play().catch(() => (ours = false));
+      else v.pause();
+    };
+    const byUser = () => {
+      if (ours) ours = false;
+      else if (visible) userControlled = true;
+    };
+    v.addEventListener("play", byUser);
+    v.addEventListener("pause", byUser);
+    new IntersectionObserver(
+      ([e]) => {
+        visible = e.isIntersecting;
+        sync();
+      },
+      { threshold: 0.4 },
+    ).observe(v);
+    onMotionChange(() => {
+      userControlled = false;
+      sync();
+    });
+    document.addEventListener("visibilitychange", sync);
+  });
+</script>

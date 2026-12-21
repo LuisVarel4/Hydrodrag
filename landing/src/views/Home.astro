@@ -9,6 +9,7 @@ import DepthGauge from "../components/DepthGauge.astro";
 import AppShot from "../components/AppShot.astro";
 import DragExplorer from "../components/DragExplorer.astro";
 import StrokeDemo from "../components/StrokeDemo.astro";
+import AppVideo from "../components/AppVideo.astro";
 import LangSwitcher from "../components/LangSwitcher.astro";
 import MotionToggle from "../components/MotionToggle.astro";
 import MailLink from "../components/MailLink.astro";
@@ -229,6 +230,17 @@ const download = (
           <p class="lede">{t.strokes.lede}</p>
         </div>
         <StrokeDemo lang={lang} />
+      </div>
+    </section>
+
+    <section class="section" id="video">
+      <div class="wrap">
+        <div class="section-head">
+          <p class="eyebrow">{t.video.eyebrow}</p>
+          <h2>{t.video.title}</h2>
+          <p class="lede">{t.video.lede}</p>
+        </div>
+        <AppVideo lang={lang} />
       </div>
     </section>
 
