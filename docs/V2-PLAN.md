@@ -109,7 +109,7 @@ Known issue: freestyle and butterfly show a one-sample propulsion spike (about 1
 Turn on the commented-out matrix entries in `.github/workflows/release.yml`:
 
 - `ubuntu-22.04`: install `libudev-dev libwayland-dev libxkbcommon-dev` (no ALSA: the app is built without audio), build, then package with `appimagetool` (`packaging/linux/build-appimage.sh`).
-- `macos-14`: build both targets, `lipo`, bundle, `.dmg`.
+- `macos-latest` (Apple Silicon): build both targets, `lipo`, bundle, `.dmg`.
 - Add Linux and macOS jobs to `ci.yml` so every pull request compiles on all three OSes.
 
 ### Landing page
