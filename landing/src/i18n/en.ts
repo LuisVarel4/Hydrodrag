@@ -118,6 +118,8 @@ export const en = {
   download: {
     version: (v: string) => `Version ${v}`,
     latest: "Latest version",
+    /** Live counter. `n` is already formatted, and always 100 or more. */
+    count: (n: string) => `${n} downloads`,
     title: "Get Hydrodrag.",
     lede: "Free for personal, team and school use. No admin rights, no account, and it works offline.",
     /** The big button. `os` is "Windows", "Linux" or "macOS". */

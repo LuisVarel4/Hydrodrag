@@ -115,6 +115,7 @@ export const de: Dict = {
   download: {
     version: (v: string) => `Version ${v}`,
     latest: "Neueste Version",
+    count: (n: string) => `${n} Downloads`,
     title: "Hol dir Hydrodrag.",
     lede: "Kostenlos für private Nutzung, Vereine und Schulen. Keine Administratorrechte, kein Konto, und es läuft offline.",
     forOs: (os: string) => `Für ${os} herunterladen`,

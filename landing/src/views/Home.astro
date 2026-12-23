@@ -14,7 +14,7 @@ import MotionToggle from "../components/MotionToggle.astro";
 import MailLink from "../components/MailLink.astro";
 import SiteFooter from "../components/SiteFooter.astro";
 import data from "../data/drag-curves.json";
-import { REPO_URL, RELEASES_URL, VERSION, CONTACT, ASSETS, OSES, OS_NAMES, latestDownload, type Os } from "../site";
+import { REPO_URL, RELEASES_URL, VERSION, CONTACT, ASSETS, OSES, OS_NAMES, MIN_DOWNLOADS_SHOWN, latestDownload, type Os } from "../site";
 import { localePath, num, signedPct, useT, type Lang } from "../i18n";
 
 interface Props {
@@ -276,6 +276,8 @@ const download = (
             {b.alt && <a class="btn btn-ghost" href={b.alt.href}>{b.alt.label}</a>}
           </div>
         ))}
+        {/* Filled in from functions/api/downloads.js; stays hidden without a number to show. */}
+        <p class="dl-count mono" data-text={dl.count("{n}")} data-lang={lang} data-min={MIN_DOWNLOADS_SHOWN} hidden></p>
 
         <div class="all-downloads">
           <h3 class="eyebrow">{dl.allTitle}</h3>
@@ -322,6 +324,7 @@ const download = (
           </li>
           <li><span class="mono">GitHub</span><a href={CONTACT.github} rel="me">github.com/LuisVarel4</a></li>
           <li><span class="mono">LinkedIn</span><a href={CONTACT.linkedin} rel="me">linkedin.com/in/luisvare-la</a></li>
+          <li><span class="mono">Web</span><a href={CONTACT.web} rel="me">web.luisvarela.dev</a></li>
         </ul>
         <div class="license-note">
           <p class="eyebrow">{t.contact.licenseEyebrow}</p>
@@ -345,6 +348,22 @@ const download = (
     document.querySelectorAll<HTMLDetailsElement>("details[data-sys]").forEach((d) => {
       d.open = d.dataset.sys === os;
     });
+  }
+
+  // Download counter. Anything but a real number (offline, GitHub down, no
+  // function running in local dev) leaves it hidden.
+  const count = document.querySelector<HTMLElement>(".dl-count");
+  if (count) {
+    fetch("/api/downloads")
+      .then((res) => (res.ok ? res.json() : null))
+      .then((body) => {
+        const total = body?.total;
+        if (!Number.isInteger(total) || total < Number(count.dataset.min)) return;
+        const n = new Intl.NumberFormat(count.dataset.lang).format(total);
+        count.textContent = count.dataset.text!.replace("{n}", n);
+        count.hidden = false;
+      })
+      .catch(() => {});
   }
 </script>
 
@@ -535,6 +554,7 @@ const download = (
   .download-inner { position: relative; display: grid; gap: 20px; justify-items: center; text-align: center; padding-top: 40px; }
   .download h2 { font-size: clamp(48px, 7vw, 92px); letter-spacing: -0.04em; }
   .download .cta { justify-content: center; margin-top: 10px; }
+  .dl-count { margin: 0; font-size: 13px; letter-spacing: 0.04em; color: var(--mint); }
   .mobile-note {
     margin: 0;
     max-width: 34em;

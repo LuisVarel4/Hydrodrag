@@ -30,7 +30,11 @@ export const CONTACT = {
   emailDomain: "gmail.com",
   github: "https://github.com/LuisVarel4",
   linkedin: "https://www.linkedin.com/in/luisvare-la/",
+  web: "https://web.luisvarela.dev",
 };
+
+/** The download counter stays hidden until the app has this many downloads. */
+export const MIN_DOWNLOADS_SHOWN = 100;
 
 /** App version, read from the Rust workspace so the page never goes stale. */
 export const VERSION: string = (() => {
