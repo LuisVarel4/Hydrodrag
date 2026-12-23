@@ -3270,7 +3270,7 @@ dependencies = [
 
 [[package]]
 name = "hydro_app"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "bevy",
  "bevy_egui",
@@ -3282,7 +3282,7 @@ dependencies = [
 
 [[package]]
 name = "hydro_core"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "glam",
  "serde",
