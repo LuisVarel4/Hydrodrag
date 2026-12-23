@@ -27,6 +27,11 @@ impl From<PoseRepr> for Pose {
                 }
             }
         }
+        // Files from v0.2 and older have one spine joint, stored as "torso".
+        if let (Some(v), false) = (map.get("torso"), map.contains_key("abdomen")) {
+            let at = |k: usize| v.get(k).copied().unwrap_or(0.0);
+            pose.set_spine([at(0), at(1), at(2)]);
+        }
         pose.clamp();
         pose
     }
@@ -64,6 +69,16 @@ impl Pose {
 
     pub fn set(&mut self, s: usize, angles: [f32; 3]) -> &mut Self {
         self.angles[s] = angles;
+        self
+    }
+
+    /// Share a whole-spine [bend, side bend, twist] between the lower and upper back.
+    pub fn set_spine(&mut self, total: [f32; 3]) -> &mut Self {
+        const LOWER_SHARE: [f32; 3] = [0.55, 0.5, 0.25];
+        for (k, t) in total.into_iter().enumerate() {
+            self.angles[seg::ABDOMEN][k] = t * LOWER_SHARE[k];
+            self.angles[seg::TORSO][k] = t * (1.0 - LOWER_SHARE[k]);
+        }
         self
     }
 
@@ -229,6 +244,20 @@ mod tests {
         sc.speed_mps = 1.7;
         let back = Scenario::from_json(&sc.to_json()).unwrap();
         assert_eq!(sc, back);
+    }
+
+    #[test]
+    fn old_single_spine_files_keep_their_total_bend() {
+        // The extremes v0.2 allowed, and a two-angle ankle.
+        for t in [[70.0, 35.0, 45.0], [-30.0, -35.0, -45.0]] {
+            let json = format!(r#"{{"torso": [{}, {}, {}], "foot_l": [70.0, 10.0]}}"#, t[0], t[1], t[2]);
+            let p: Pose = serde_json::from_str(&json).unwrap();
+            for k in 0..3 {
+                let sum = p.angles[seg::ABDOMEN][k] + p.angles[seg::TORSO][k];
+                assert!((sum - t[k]).abs() < 1e-3, "dof {k}: {sum} vs {}", t[k]);
+            }
+            assert_eq!(p.angles[seg::FOOT_L], [70.0, 10.0, 0.0]);
+        }
     }
 
     #[test]

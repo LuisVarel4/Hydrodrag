@@ -8,7 +8,7 @@ See where a swimmer's drag comes from. Pose a 3D body in the water, set speed an
 - **Optional physics**: hand lift (sculling), added mass, and free speed (the swimmer speeds up and slows down through the cycle)
 - **Compare two strokes**: pin one cycle and overlay it
 - **Live drag heatmap** on the body surface, or coloured per segment
-- **15-segment body** with anatomical joint limits (neck, spine, shoulders, elbows, wrists, hips, knees, ankles), mirror mode
+- **16-segment body** with anatomical joint limits (neck, upper and lower back, shoulders, elbows, wrists, hips, knees, ankles), mirror mode
 - **Drag breakdown** per body part: form (pressure), wave, skin friction
 - **Depth and wave drag**, swim speed with pace per 100 m, pitch / roll / yaw
 - **Pin a reference** and compare every change in N and %
@@ -77,7 +77,8 @@ To change the icon, edit and run `python packaging/make_icon.py`. It regenerates
 |---|---|
 | Orbit | Left-drag in the 3D view |
 | Pan | Right- or middle-drag |
-| Zoom | Mouse wheel |
+| Zoom | Mouse wheel over the 3D view |
+| Hide / show a side panel | The arrow button at its top edge, or H for both |
 | Highlight a body part | Hover its row in *Where the drag comes from*, or a joint slider |
 | Play / pause a stroke | Space, or the button under the 3D view |
 | Step through the cycle | ← / → (Shift: bigger steps), or click and drag on the chart |
@@ -157,6 +158,8 @@ cargo run -p hydro_core --release --example export_curves > landing/src/data/dra
 
 The `landing` GitHub workflow builds the site on every change as a check. If you'd rather deploy from GitHub Actions than with the Git integration, add the `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` repository secrets and its deploy step turns on. Use only one of the two routes.
 
+**Download counter.** `landing/functions/api/downloads.js` is a Cloudflare Pages Function, deployed together with the site. It adds up the downloads of every release on GitHub and keeps the total for an hour. The page shows it once it reaches `MIN_DOWNLOADS_SHOWN` (in `landing/src/site.ts`). It works without setup; if GitHub's anonymous rate limit gets in the way, add a `GITHUB_TOKEN` secret in the Pages project (a fine-grained token with public read-only access). `npm run dev` doesn't run functions; to try it locally, use `npm run build && npx wrangler pages dev dist`.
+
 ## Verifying a download
 
 Release files are built by GitHub Actions from the public source, never on a personal machine. Each release includes `SHA256SUMS.txt` and a signed build attestation. To check that a file came from this repository's workflow:
@@ -183,6 +186,7 @@ This is a personal project and doesn't accept pull requests. Bug reports and ide
 - Email: luisvarela2002@gmail.com
 - GitHub: [@LuisVarel4](https://github.com/LuisVarel4)
 - LinkedIn: [luisvare-la](https://www.linkedin.com/in/luisvare-la/)
+- Web: [web.luisvarela.dev](https://web.luisvarela.dev)
 
 ## License
 

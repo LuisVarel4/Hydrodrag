@@ -39,6 +39,13 @@ pub struct UiMargins {
     pub bottom: f32,
 }
 
+impl UiMargins {
+    /// Is a window position (logical pixels) over the 3D view, not a panel?
+    pub fn view_contains(&self, pos: Vec2, window: Vec2) -> bool {
+        pos.x >= self.left && pos.x < window.x - self.right && pos.y >= 0.0 && pos.y < window.y - self.bottom
+    }
+}
+
 #[derive(Component)]
 pub struct MainCamera;
 

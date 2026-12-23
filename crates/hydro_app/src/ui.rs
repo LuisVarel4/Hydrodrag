@@ -33,6 +33,8 @@ struct UiState {
     /// Joint sliders edit both sides at once while editing a stroke keyframe.
     stroke_symmetric: bool,
     stroke: StrokeUi,
+    show_left: bool,
+    show_right: bool,
 }
 
 impl Default for UiState {
@@ -46,6 +48,8 @@ impl Default for UiState {
             fps: 60.0,
             stroke_symmetric: false,
             stroke: StrokeUi::default(),
+            show_left: true,
+            show_right: true,
         }
     }
 }
@@ -119,8 +123,15 @@ fn ui_system(
         });
     }
 
+    // H hides both side panels, or brings them back.
+    if !ctx.egui_wants_keyboard_input() && ctx.input(|i| i.key_pressed(egui::Key::H)) {
+        let show = !(st.show_left || st.show_right);
+        st.show_left = show;
+        st.show_right = show;
+    }
+
     // ---------------- Left: controls ----------------
-    let left = egui::Panel::left("controls")
+    let left = if !st.show_left { 0.0 } else { egui::Panel::left("controls")
         .resizable(true)
         .default_size(330.0)
         .show(&mut root, |ui| {
@@ -154,10 +165,10 @@ fn ui_system(
         })
         .response
         .rect
-        .width();
+        .width() };
 
     // ---------------- Right: analysis ----------------
-    let right = egui::Panel::right("analysis")
+    let right = if !st.show_right { 0.0 } else { egui::Panel::right("analysis")
         .resizable(true)
         .default_size(360.0)
         .show(&mut root, |ui| {
@@ -182,7 +193,7 @@ fn ui_system(
         })
         .response
         .rect
-        .width();
+        .width() };
 
     // ---------------- Bottom: stroke timeline ----------------
     let bottom = if stroke_mode {
@@ -241,8 +252,18 @@ fn ui_system(
     }
 
     overlay(&ctx, &sim, &view, &camera, left, right, bottom);
+    let screen = ctx.viewport_rect();
+    panel_toggle(&ctx, "toggle_left", egui::pos2(left + 6.0, 6.0), egui::Align2::LEFT_TOP, true, &mut st.show_left);
+    panel_toggle(
+        &ctx,
+        "toggle_right",
+        egui::pos2(screen.right() - right - 6.0, 6.0),
+        egui::Align2::RIGHT_TOP,
+        false,
+        &mut st.show_right,
+    );
     ctx.layer_painter(egui::LayerId::new(egui::Order::Background, "fps".into())).text(
-        egui::pos2(left + 10.0, 8.0),
+        egui::pos2(left + 40.0, 10.0),
         egui::Align2::LEFT_TOP,
         format!("{:.0} fps", st.fps),
         egui::FontId::monospace(11.0),
@@ -261,6 +282,17 @@ fn ui_system(
         }
     }
     Ok(())
+}
+
+/// Small arrow button at a side panel's inner edge that hides or shows the panel.
+fn panel_toggle(ctx: &egui::Context, id: &'static str, pos: egui::Pos2, pivot: egui::Align2, is_left: bool, shown: &mut bool) {
+    let arrow = if *shown == is_left { "◀" } else { "▶" };
+    let tip = if *shown { "Hide this panel (H: both)" } else { "Show this panel (H: both)" };
+    egui::Area::new(id.into()).fixed_pos(pos).pivot(pivot).show(ctx, |ui| {
+        if ui.button(arrow).on_hover_text(tip).clicked() {
+            *shown = !*shown;
+        }
+    });
 }
 
 pub(crate) fn section<R>(ui: &mut Ui, title: &str, open: bool, add: impl FnOnce(&mut Ui) -> R) {
@@ -746,7 +778,7 @@ fn view_section(ui: &mut Ui, view: &mut ViewOptions, orbit: &mut Query<&mut Orbi
                 }
             }
         });
-        ui.label(RichText::new("Left-drag: orbit · Right-drag: pan · Wheel: zoom").small().weak());
+        ui.label(RichText::new("Left-drag: orbit · Right-drag: pan · Wheel: zoom · H: panels").small().weak());
     });
 }
 
@@ -787,7 +819,14 @@ fn overlay(
     bottom: f32,
 ) {
     let Ok((cam, gt)) = camera.single() else { return };
-    let painter = ctx.layer_painter(egui::LayerId::new(egui::Order::Background, "overlay".into()));
+    // Clip to the 3D view so labels never cover the panels.
+    let mut view_rect = ctx.viewport_rect();
+    view_rect.min.x += left;
+    view_rect.max.x -= right;
+    view_rect.max.y -= bottom;
+    let painter = ctx
+        .layer_painter(egui::LayerId::new(egui::Order::Background, "overlay".into()))
+        .with_clip_rect(view_rect);
     let project = |p: Vec3| cam.world_to_viewport(gt, p).ok().map(|v| egui::pos2(v.x, v.y));
     let font = egui::FontId::proportional(12.0);
 

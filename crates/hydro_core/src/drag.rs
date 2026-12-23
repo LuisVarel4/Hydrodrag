@@ -561,7 +561,7 @@ impl Prepared {
         let q_ref = 0.5 * rho * speed * speed;
         for s in 0..SEGMENT_COUNT {
             let kind = SEGMENTS[s].kind;
-            let limb = !matches!(kind, Kind::Pelvis | Kind::Torso | Kind::Head);
+            let limb = !matches!(kind, Kind::Pelvis | Kind::Abdomen | Kind::Torso | Kind::Head);
             if !limb {
                 continue;
             }

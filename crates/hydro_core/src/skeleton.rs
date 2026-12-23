@@ -9,24 +9,27 @@
 
 use glam::{Quat, Vec3};
 
-pub const SEGMENT_COUNT: usize = 15;
+pub const SEGMENT_COUNT: usize = 16;
 
 pub mod seg {
     pub const PELVIS: usize = 0;
-    pub const TORSO: usize = 1;
-    pub const HEAD: usize = 2;
-    pub const UPPER_ARM_L: usize = 3;
-    pub const FOREARM_L: usize = 4;
-    pub const HAND_L: usize = 5;
-    pub const UPPER_ARM_R: usize = 6;
-    pub const FOREARM_R: usize = 7;
-    pub const HAND_R: usize = 8;
-    pub const THIGH_L: usize = 9;
-    pub const SHANK_L: usize = 10;
-    pub const FOOT_L: usize = 11;
-    pub const THIGH_R: usize = 12;
-    pub const SHANK_R: usize = 13;
-    pub const FOOT_R: usize = 14;
+    /// Lower trunk, waist to bottom ribs.
+    pub const ABDOMEN: usize = 1;
+    /// Upper trunk (rib cage), carries the head and arms.
+    pub const TORSO: usize = 2;
+    pub const HEAD: usize = 3;
+    pub const UPPER_ARM_L: usize = 4;
+    pub const FOREARM_L: usize = 5;
+    pub const HAND_L: usize = 6;
+    pub const UPPER_ARM_R: usize = 7;
+    pub const FOREARM_R: usize = 8;
+    pub const HAND_R: usize = 9;
+    pub const THIGH_L: usize = 10;
+    pub const SHANK_L: usize = 11;
+    pub const FOOT_L: usize = 12;
+    pub const THIGH_R: usize = 13;
+    pub const SHANK_R: usize = 14;
+    pub const FOOT_R: usize = 15;
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -39,6 +42,7 @@ pub enum Side {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Kind {
     Pelvis,
+    Abdomen,
     Torso,
     Head,
     UpperArm,
@@ -67,9 +71,16 @@ const NX: Vec3 = Vec3::new(-1.0, 0.0, 0.0);
 const NY: Vec3 = Vec3::new(0.0, -1.0, 0.0);
 const NZ: Vec3 = Vec3::new(0.0, 0.0, -1.0);
 
-const TORSO_DOFS: [Dof; 3] = [
-    dof("Bend forward (+) / arch (−)", Vec3::X, -30.0, 70.0),
-    dof("Side bend (+ left)", NZ, -35.0, 35.0),
+// The spine bends at two joints: the lumbar region does most of the bending,
+// the thoracic region most of the twisting. Ranges are those of a mobile swimmer.
+const LOWER_BACK_DOFS: [Dof; 3] = [
+    dof("Bend forward (+) / arch (−)", Vec3::X, -40.0, 60.0),
+    dof("Side bend (+ left)", NZ, -30.0, 30.0),
+    dof("Twist (+ left)", Vec3::Y, -20.0, 20.0),
+];
+const UPPER_BACK_DOFS: [Dof; 3] = [
+    dof("Round (+) / arch (−)", Vec3::X, -30.0, 45.0),
+    dof("Side bend (+ left)", NZ, -30.0, 30.0),
     dof("Twist (+ left)", Vec3::Y, -45.0, 45.0),
 ];
 const HEAD_DOFS: [Dof; 3] = [
@@ -91,14 +102,15 @@ const WRIST_DOFS: [Dof; 2] = [
     dof("Tilt to thumb (radial dev.)", NX, -30.0, 25.0),
 ];
 const HIP_DOFS: [Dof; 3] = [
-    dof("Raise thigh forward (flexion)", NX, -30.0, 130.0),
-    dof("Out to the side (abduction)", Vec3::Z, -30.0, 60.0),
-    dof("Twist inward (internal rotation)", NY, -45.0, 45.0),
+    dof("Raise thigh forward (flexion)", NX, -40.0, 140.0),
+    dof("Out to the side (abduction)", Vec3::Z, -45.0, 80.0),
+    dof("Twist inward (internal rotation)", NY, -60.0, 60.0),
 ];
 const KNEE_DOFS: [Dof; 1] = [dof("Bend knee", Vec3::X, 0.0, 150.0)];
-const ANKLE_DOFS: [Dof; 2] = [
+const ANKLE_DOFS: [Dof; 3] = [
     dof("Point toes (plantarflexion)", Vec3::X, -25.0, 90.0),
     dof("Sole inward (inversion)", NZ, -25.0, 35.0),
+    dof("Toes inward (+ internal / − external rotation)", NY, -45.0, 45.0),
 ];
 
 pub struct SegmentDef {
@@ -249,7 +261,8 @@ use Side::{Center as C, Left as L, Right as R};
 /// Parents always come before children, so forward kinematics is a single pass.
 pub static SEGMENTS: [SegmentDef; SEGMENT_COUNT] = [
     def("pelvis", "Pelvis", "Body", None, C, K::Pelvis, &[]),
-    def("torso", "Torso", "Spine", Some(PELVIS), C, K::Torso, &TORSO_DOFS),
+    def("abdomen", "Abdomen", "Lower back", Some(PELVIS), C, K::Abdomen, &LOWER_BACK_DOFS),
+    def("torso", "Chest", "Upper back", Some(ABDOMEN), C, K::Torso, &UPPER_BACK_DOFS),
     def("head", "Head", "Neck", Some(TORSO), C, K::Head, &HEAD_DOFS),
     def("upper_arm_l", "Upper arm L", "Shoulder L", Some(TORSO), L, K::UpperArm, &SHOULDER_DOFS),
     def("forearm_l", "Forearm L", "Elbow L", Some(UPPER_ARM_L), L, K::Forearm, &ELBOW_DOFS),
@@ -301,12 +314,14 @@ mod tests {
 
     #[test]
     fn angles_round_trip_through_rotation() {
-        let cases: [(usize, [f32; 3]); 5] = [
+        let cases: [(usize, [f32; 3]); 7] = [
             (UPPER_ARM_L, [120.0, 35.0, -20.0]),
             (UPPER_ARM_R, [-30.0, 80.0, 45.0]),
             (FOREARM_L, [90.0, -40.0, 0.0]),
             (THIGH_R, [40.0, 10.0, -15.0]),
             (HEAD, [-20.0, 5.0, 60.0]),
+            (FOOT_L, [70.0, 10.0, -35.0]),
+            (ABDOMEN, [45.0, -20.0, 15.0]),
         ];
         for (s, a) in cases {
             let d = &SEGMENTS[s];
@@ -315,6 +330,14 @@ mod tests {
             let err = (q.conjugate() * d.joint_rotation(&back)).to_scaled_axis().length().to_degrees();
             assert!(err.min(360.0 - err) < 0.5, "{}: {a:?} -> {back:?} ({err}°)", d.key);
         }
+    }
+
+    #[test]
+    fn ankle_rotation_turns_toes_symmetrically() {
+        // + is internal: left toes go right (−X), right toes go left (+X).
+        let l = SEGMENTS[FOOT_L].joint_rotation(&[0.0, 0.0, 30.0]) * Vec3::Z;
+        let r = SEGMENTS[FOOT_R].joint_rotation(&[0.0, 0.0, 30.0]) * Vec3::Z;
+        assert!((l.x + 0.5).abs() < 1e-4 && (r.x - 0.5).abs() < 1e-4, "{l:?} {r:?}");
     }
 
     #[test]

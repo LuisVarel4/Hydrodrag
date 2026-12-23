@@ -169,7 +169,8 @@ struct KindSpec {
 fn kind_spec(kind: Kind) -> KindSpec {
     let (mass_frac, aspect, taper0, taper1, exponent, over0_k, over1_k, wdir) = match kind {
         Kind::Pelvis => (0.1117, 0.72, 1.0, 0.92, 3.0, 1.1, 0.5, Vec3::X),
-        Kind::Torso => (0.3229, 0.62, 0.88, 1.08, 4.0, 0.3, 0.45, Vec3::X),
+        Kind::Abdomen => (0.1633, 0.62, 0.94, 0.98, 4.0, 0.25, 0.25, Vec3::X),
+        Kind::Torso => (0.1596, 0.62, 0.96, 1.06, 4.0, 0.25, 0.4, Vec3::X),
         Kind::Head => (0.0694, 1.15, 0.7, 1.0, 2.2, 0.1, 0.0, Vec3::X),
         Kind::UpperArm => (0.0271, 1.0, 1.05, 0.85, 4.0, 0.6, 0.4, Vec3::X),
         Kind::Forearm => (0.0162, 0.8, 1.1, 0.75, 4.0, 0.4, 0.3, Vec3::Z),
@@ -266,12 +267,13 @@ impl BodyModel {
             let x_sign = if d.side == Side::Right { -1.0 } else { 1.0 };
             let (ax, len, off) = match d.kind {
                 Kind::Pelvis => (Vec3::Y, 0.07 * h, Vec3::ZERO),
-                Kind::Torso => (Vec3::Y, 0.218 * h * ts, Vec3::new(0.0, 0.07 * h, 0.0)),
-                Kind::Head => (Vec3::Y, 0.182 * h, Vec3::new(0.0, 0.218 * h * ts, 0.0)),
+                Kind::Abdomen => (Vec3::Y, 0.1 * h * ts, Vec3::new(0.0, 0.07 * h, 0.0)),
+                Kind::Torso => (Vec3::Y, 0.118 * h * ts, Vec3::new(0.0, 0.1 * h * ts, 0.0)),
+                Kind::Head => (Vec3::Y, 0.182 * h, Vec3::new(0.0, 0.118 * h * ts, 0.0)),
                 Kind::UpperArm => (
                     Vec3::NEG_Y,
                     0.186 * h * arm,
-                    Vec3::new(x_sign * 0.105 * h * sh, 0.205 * h * ts, 0.0),
+                    Vec3::new(x_sign * 0.105 * h * sh, 0.105 * h * ts, 0.0),
                 ),
                 Kind::Forearm => (Vec3::NEG_Y, 0.146 * h * arm, Vec3::new(0.0, -0.186 * h * arm, 0.0)),
                 Kind::Hand => (Vec3::NEG_Y, 0.108 * h * arm, Vec3::new(0.0, -0.146 * h * arm, 0.0)),
@@ -325,7 +327,8 @@ impl BodyModel {
     /// Approximate standing height of the generated model (for UI display).
     pub fn model_height(&self) -> f32 {
         let s = &self.shapes;
-        self.offsets[seg::TORSO].y
+        self.offsets[seg::ABDOMEN].y
+            + self.offsets[seg::TORSO].y
             + self.offsets[seg::HEAD].y
             + s[seg::HEAD].length
             + self.offsets[seg::SHANK_L].y.abs()

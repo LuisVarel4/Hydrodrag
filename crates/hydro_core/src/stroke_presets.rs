@@ -441,7 +441,7 @@ pub fn breaststroke() -> Stroke {
         set_leg(pose, false, leg);
         // Breath: shoulders and head rise during the insweep.
         let b = (-((ph - 0.42) / 0.1).powi(2)).exp();
-        pose.angles[seg::TORSO] = [-14.0 * b, 0.0, 0.0];
+        pose.set_spine([-14.0 * b, 0.0, 0.0]);
         pose.angles[seg::HEAD] = [10.0 - 30.0 * b, 0.0, 0.0];
         Attitude { pitch_deg: 12.0 * b - 1.0, roll_deg: 0.0, yaw_deg: 0.0, depth_m: 0.22 - 0.08 * b }
     };
@@ -483,7 +483,7 @@ pub fn butterfly() -> Stroke {
         set_leg(pose, false, leg);
         let b = (-((ph - 0.45) / 0.12).powi(2)).exp();
         let wave = (TAU * ph).cos();
-        pose.angles[seg::TORSO] = [4.0 * wave - 4.0 * b, 0.0, 0.0];
+        pose.set_spine([4.0 * wave - 4.0 * b, 0.0, 0.0]);
         pose.angles[seg::HEAD] = [12.0 - 24.0 * b, 0.0, 0.0];
         Attitude { pitch_deg: -3.0 * wave + 2.0 * b, roll_deg: 0.0, yaw_deg: 0.0, depth_m: 0.22 + 0.04 * wave - 0.03 * b }
     };
@@ -504,7 +504,7 @@ pub fn dolphin_kick() -> Stroke {
     let body = |ph: f32, pose: &mut Pose| {
         // A wave that runs from the chest to the toes.
         let w = TAU * ph;
-        pose.angles[seg::TORSO] = [3.0 * w.sin(), 0.0, 0.0];
+        pose.set_spine([3.0 * w.sin(), 0.0, 0.0]);
         let k = w - 1.1;
         let leg = kick_leg(k, 6.0, 8.0, 34.0, 72.0);
         set_leg(pose, true, leg);

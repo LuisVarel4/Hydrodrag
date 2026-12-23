@@ -2,7 +2,10 @@
 
 use bevy::input::mouse::{AccumulatedMouseMotion, AccumulatedMouseScroll, MouseScrollUnit};
 use bevy::prelude::*;
+use bevy::window::PrimaryWindow;
 use bevy_egui::input::EguiWantsInput;
+
+use crate::scene::UiMargins;
 
 pub struct OrbitCameraPlugin;
 
@@ -51,13 +54,30 @@ fn orbit(
     motion: Res<AccumulatedMouseMotion>,
     scroll: Res<AccumulatedMouseScroll>,
     egui_input: Res<EguiWantsInput>,
+    margins: Res<UiMargins>,
+    window: Single<&Window, With<PrimaryWindow>>,
+    mut dragging: Local<bool>,
     mut q: Query<(&mut OrbitCamera, &mut Transform)>,
 ) {
     let Ok((mut cam, mut t)) = q.single_mut() else { return };
     let before = (cam.target, cam.yaw, cam.pitch, cam.radius);
-    let ui_has_pointer = egui_input.wants_pointer_input() || egui_input.is_pointer_over_area();
 
-    if !ui_has_pointer {
+    // The panels sit on egui's background layer, which egui does not report as
+    // "pointer over UI", so check the panel margins too. `is_pointer_over_area`
+    // covers popups and buttons floating over the 3D view.
+    let size = Vec2::new(window.width(), window.height());
+    let over_view = window.cursor_position().is_some_and(|p| margins.view_contains(p, size))
+        && !egui_input.is_pointer_over_area();
+
+    // A drag belongs to wherever it started, even if it later crosses a panel edge.
+    const BUTTONS: [MouseButton; 3] = [MouseButton::Left, MouseButton::Right, MouseButton::Middle];
+    if buttons.any_just_pressed(BUTTONS) {
+        *dragging = over_view;
+    } else if !buttons.any_pressed(BUTTONS) {
+        *dragging = false;
+    }
+
+    if *dragging && !egui_input.wants_pointer_input() {
         let d = motion.delta;
         if buttons.pressed(MouseButton::Left) {
             cam.yaw -= d.x * 0.006;
@@ -67,6 +87,8 @@ fn orbit(
             let k = cam.radius * 0.0015;
             cam.target += rot * Vec3::new(-d.x * k, d.y * k, 0.0);
         }
+    }
+    if over_view {
         let s = match scroll.unit {
             MouseScrollUnit::Line => scroll.delta.y,
             MouseScrollUnit::Pixel => scroll.delta.y / 40.0,
