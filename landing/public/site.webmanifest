@@ -1,0 +1,17 @@
+{
+  "name": "Hydrodrag — See where your swimming drag comes from",
+  "short_name": "Hydrodrag",
+  "description": "Free 3D swimming drag visualizer for swimmers and coaches. A desktop app for Windows, Linux and macOS.",
+  "lang": "en",
+  "id": "/",
+  "start_url": "/",
+  "scope": "/",
+  "display": "browser",
+  "background_color": "#04121c",
+  "theme_color": "#04121c",
+  "categories": ["sports", "education", "utilities"],
+  "icons": [
+    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "/favicon.svg", "sizes": "any", "type": "image/svg+xml" }
+  ]
+}

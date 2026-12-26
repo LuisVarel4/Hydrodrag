@@ -11,9 +11,9 @@ export const en = {
   },
 
   meta: {
-    title: "Hydrodrag: see where your drag comes from",
+    title: "Hydrodrag — See where your swimming drag comes from",
     description:
-      "Free app for swimmers on Windows, Linux and macOS: pose a 3D body in the water and see, live, which body parts create the most drag.",
+      "Free 3D swimming drag visualizer for swimmers and coaches. Pose a body, set speed and depth, see what slows you down. Windows, Linux and macOS, works offline.",
   },
 
   nav: {
@@ -113,6 +113,42 @@ export const en = {
     limitsHtml:
       "<b>Honest limits.</b> This is not CFD. Absolute numbers are estimates; comparing one pose with another is what the model is built for. The animated stroke cycles, propulsion included, are quasi-steady estimates too.",
     tech: "Written in Rust with the Bevy engine. One program, about 60 fps on integrated graphics.",
+  },
+
+  faq: {
+    eyebrow: "Questions",
+    title: "Quick answers.",
+    /** Plain text: also published as FAQPage structured data. Numbers come formatted from Home.astro. */
+    items: (n: { tight: string; headUp: string; surface: string }) => [
+      {
+        q: "What is Hydrodrag?",
+        a: "Hydrodrag is a free desktop app that shows where a swimmer's drag comes from. You pose a 3D body in the water, set the speed and depth, and a live heatmap and a list of body parts show what creates the most resistance, in newtons and percent. It's made for swimmers, coaches and anyone curious about swimming technique.",
+      },
+      {
+        q: "Is Hydrodrag free?",
+        a: "Yes. It's free for any noncommercial use, including personal training, clubs, schools and research, with no account, ads or subscription. Commercial use, such as paid coaching or a paid product, needs permission first.",
+      },
+      {
+        q: "Which computers does it run on?",
+        a: "Windows 10 and 11 (64-bit), 64-bit Linux, and macOS 11 or later on Apple silicon and Intel Macs. There is no phone, tablet or browser version.",
+      },
+      {
+        q: "Does it work offline, and does it collect data?",
+        a: "It works offline once downloaded. There is no telemetry, and your poses and strokes are saved as files on your own computer.",
+      },
+      {
+        q: "What slows a swimmer down the most?",
+        a: `Three things add up: form drag (water pressure on the surfaces that face the flow), wave drag near the surface, and friction along the skin. Position changes them a lot. In Hydrodrag's model, at 2 m/s, lifting the head 35° in a streamline raises total drag by ${n.headUp}, and gliding at 0.15 m instead of 0.6 m deep raises it by ${n.surface}.`,
+      },
+      {
+        q: "How accurate are the numbers?",
+        a: `They are estimates from a real-time engineering model, not CFD or a lab measurement. A tight streamline at 2 m/s gives ${n.tight} N, inside the 50–80 N range published for elite swimmers. Use it to compare one position with another rather than for exact totals.`,
+      },
+      {
+        q: "Can it show full strokes, not just a glide?",
+        a: "Yes. It animates freestyle, backstroke, breaststroke, butterfly and the underwater dolphin kick, and plots drag and propulsion through the cycle. You can edit the strokes, compare two of them and share them as files.",
+      },
+    ],
   },
 
   download: {
@@ -256,9 +292,17 @@ export const en = {
     translationNote: "",
   },
 
+  notFound: {
+    title: "Page not found · Hydrodrag",
+    description: "This page doesn't exist on the Hydrodrag website.",
+    heading: "Off the lane line.",
+    text: "There's no page at this address. It may have moved, or the link may have a typo.",
+  },
+
   terms: {
     title: "Terms and conditions · Hydrodrag",
-    description: "The terms for using the Hydrodrag app and this website, in plain words.",
+    description:
+      "The terms for using the Hydrodrag desktop app and this website, in plain words: the license, downloads, your data, model estimates, warranty and liability.",
     eyebrow: "Terms and conditions",
     heading: "The fine print, kept short.",
     lede: "These terms cover the Hydrodrag desktop app and this website. By downloading or using either one, you agree to them. If you don't, please don't use them.",
@@ -306,7 +350,8 @@ export const en = {
 
   license: {
     title: "License · Hydrodrag",
-    description: "Hydrodrag is free for noncommercial use under the PolyForm Noncommercial License 1.0.0.",
+    description:
+      "Hydrodrag is free for any noncommercial use under the PolyForm Noncommercial License 1.0.0. What you can do, what needs permission, and the full license text.",
     eyebrow: "License",
     heading: "Free for noncommercial use.",
     lede: "Hydrodrag is released under the PolyForm Noncommercial License 1.0.0. Here's what that means in plain words, followed by the full legal text.",

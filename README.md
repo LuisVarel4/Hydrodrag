@@ -143,6 +143,8 @@ The "Compare poses" chart uses real model output. Regenerate it after changing t
 cargo run -p hydro_core --release --example export_curves > landing/src/data/drag-curves.json
 ```
 
+**Search engines.** `/robots.txt` and `/sitemap.xml` are generated at build time; a new page needs its path in `SITE_PATHS` (`landing/src/i18n/locales.ts`) to be listed. The structured data in `landing/src/schema.ts` and the FAQ use the same strings as the page. Keep `src/pages/404.astro`: without a 404 page, Cloudflare Pages answers every unknown URL with the home page. The link preview image is made from `landing/og/og-image.html`.
+
 **Deploying to Cloudflare Pages** (live at <https://hydrodrag.luisvarela.dev>). Use Cloudflare's Git integration: *Workers & Pages → Create → Pages → Connect to Git → LuisVarel4/Hydrodrag*, with:
 
 | Setting | Value |

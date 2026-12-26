@@ -9,9 +9,9 @@ export const es: Dict = {
   },
 
   meta: {
-    title: "Hydrodrag: mira de dónde viene tu resistencia",
+    title: "Hydrodrag — Mira de dónde viene tu resistencia al nadar",
     description:
-      "App gratuita para nadadores en Windows, Linux y macOS: coloca un cuerpo 3D en el agua y mira, en vivo, qué partes del cuerpo generan más resistencia.",
+      "App 3D gratuita para nadadores y entrenadores: coloca un cuerpo en el agua y mira qué te frena al nadar. Para Windows, Linux y macOS, funciona sin conexión.",
   },
 
   nav: {
@@ -110,6 +110,41 @@ export const es: Dict = {
     limitsHtml:
       "<b>Límites honestos.</b> Esto no es CFD. Los valores absolutos son estimaciones; el modelo está hecho para comparar una postura con otra. Los ciclos de brazada animados, propulsión incluida, también son estimaciones cuasiestacionarias.",
     tech: "Escrito en Rust con el motor Bevy. Un solo programa, unos 60 fps con gráficos integrados.",
+  },
+
+  faq: {
+    eyebrow: "Preguntas",
+    title: "Respuestas rápidas.",
+    items: (n: { tight: string; headUp: string; surface: string }) => [
+      {
+        q: "¿Qué es Hydrodrag?",
+        a: "Hydrodrag es una app de escritorio gratuita que muestra de dónde viene la resistencia de un nadador. Colocas un cuerpo 3D en el agua, ajustas la velocidad y la profundidad, y un mapa de calor en vivo y una lista de partes del cuerpo muestran qué genera más resistencia, en newtons y en porcentaje. Está hecha para nadadores, entrenadores y cualquiera con curiosidad por la técnica de nado.",
+      },
+      {
+        q: "¿Hydrodrag es gratis?",
+        a: "Sí. Es gratis para cualquier uso no comercial, incluidos el entrenamiento personal, los clubes, los colegios y la investigación, sin cuenta, anuncios ni suscripción. El uso comercial, como el entrenamiento de pago o un producto de pago, necesita permiso previo.",
+      },
+      {
+        q: "¿En qué ordenadores funciona?",
+        a: "En Windows 10 y 11 (64 bits), Linux de 64 bits y macOS 11 o posterior, tanto en Mac con Apple silicon como con Intel. No hay versión para móvil, tableta ni navegador. La interfaz de la app está en inglés.",
+      },
+      {
+        q: "¿Funciona sin conexión? ¿Recopila datos?",
+        a: "Funciona sin conexión una vez descargada. No hay telemetría, y tus posturas y brazadas se guardan como archivos en tu propio equipo.",
+      },
+      {
+        q: "¿Qué es lo que más frena a un nadador?",
+        a: `Se suman tres cosas: la resistencia de forma (la presión del agua sobre las superficies que dan de frente al flujo), la resistencia por oleaje cerca de la superficie y la fricción de la piel. La postura las cambia mucho. En el modelo de Hydrodrag, a 2 m/s, levantar la cabeza 35° en streamline aumenta la resistencia total un ${n.headUp}, y deslizarse a 0,15 m de profundidad en vez de 0,6 m la aumenta un ${n.surface}.`,
+      },
+      {
+        q: "¿Qué tan precisos son los números?",
+        a: `Son estimaciones de un modelo de ingeniería en tiempo real, no CFD ni una medición de laboratorio. Un streamline cerrado a 2 m/s da ${n.tight} N, dentro del rango de 50–80 N publicado para nadadores de élite. Úsala para comparar una postura con otra, más que para obtener totales exactos.`,
+      },
+      {
+        q: "¿Puede mostrar brazadas completas y no solo un deslizamiento?",
+        a: "Sí. Anima crol, espalda, braza, mariposa y la patada de delfín subacuática, y muestra la resistencia y la propulsión a lo largo del ciclo. Puedes editar las brazadas, comparar dos y compartirlas como archivos.",
+      },
+    ],
   },
 
   download: {
@@ -267,9 +302,17 @@ export const es: Dict = {
       "Esta traducción se ofrece para tu comodidad. Si hay alguna diferencia con la versión en inglés, prevalece la versión en inglés.",
   },
 
+  notFound: {
+    title: "Página no encontrada · Hydrodrag",
+    description: "Esta página no existe en el sitio web de Hydrodrag.",
+    heading: "Fuera del carril.",
+    text: "No hay ninguna página en esta dirección. Puede que se haya movido o que el enlace tenga un error.",
+  },
+
   terms: {
     title: "Términos y condiciones · Hydrodrag",
-    description: "Los términos para usar la app Hydrodrag y este sitio web, en palabras sencillas.",
+    description:
+      "Los términos para usar la app de escritorio Hydrodrag y este sitio web, en palabras sencillas: licencia, descargas, tus datos, estimaciones y responsabilidad.",
     eyebrow: "Términos y condiciones",
     heading: "La letra pequeña, en corto.",
     lede: "Estos términos cubren la app de escritorio Hydrodrag y este sitio web. Al descargar o usar cualquiera de los dos, los aceptas. Si no estás de acuerdo, por favor no los uses.",
@@ -317,7 +360,8 @@ export const es: Dict = {
 
   license: {
     title: "Licencia · Hydrodrag",
-    description: "Hydrodrag es gratis para uso no comercial bajo la licencia PolyForm Noncommercial 1.0.0.",
+    description:
+      "Hydrodrag es gratis para uso no comercial bajo la licencia PolyForm Noncommercial 1.0.0. Qué puedes hacer, qué necesita permiso y el texto legal completo.",
     eyebrow: "Licencia",
     heading: "Gratis para uso no comercial.",
     lede: "Hydrodrag se publica bajo la licencia PolyForm Noncommercial 1.0.0. Esto es lo que significa en palabras sencillas, seguido del texto legal completo.",

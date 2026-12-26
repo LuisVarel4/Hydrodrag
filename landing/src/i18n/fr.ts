@@ -9,9 +9,9 @@ export const fr: Dict = {
   },
 
   meta: {
-    title: "Hydrodrag : voyez d'où vient votre traînée",
+    title: "Hydrodrag — Voyez d'où vient votre traînée en natation",
     description:
-      "Application gratuite pour nageurs, sous Windows, Linux et macOS : placez un corps 3D dans l'eau et voyez, en direct, quelles parties du corps créent le plus de traînée.",
+      "Application 3D gratuite pour nageurs et entraîneurs : placez un corps dans l'eau et voyez ce qui le freine. Pour Windows, Linux et macOS, même hors ligne.",
   },
 
   nav: {
@@ -110,6 +110,41 @@ export const fr: Dict = {
     limitsHtml:
       "<b>Limites honnêtes.</b> Ce n'est pas de la CFD. Les valeurs absolues sont des estimations ; le modèle est conçu pour comparer une position à une autre. Les cycles de nage animés, propulsion comprise, sont eux aussi des estimations quasi stationnaires.",
     tech: "Écrit en Rust avec le moteur Bevy. Un seul programme, environ 60 i/s sur une carte graphique intégrée.",
+  },
+
+  faq: {
+    eyebrow: "Questions",
+    title: "Réponses rapides.",
+    items: (n: { tight: string; headUp: string; surface: string }) => [
+      {
+        q: "Qu'est-ce que Hydrodrag ?",
+        a: "Hydrodrag est une application de bureau gratuite qui montre d'où vient la traînée d'un nageur. Vous placez un corps 3D dans l'eau, réglez la vitesse et la profondeur, et une carte de chaleur en direct et une liste des parties du corps montrent ce qui crée le plus de résistance, en newtons et en pourcentage. Elle s'adresse aux nageurs, aux entraîneurs et à tous ceux que la technique de nage intéresse.",
+      },
+      {
+        q: "Hydrodrag est-il gratuit ?",
+        a: "Oui. Tout usage non commercial est gratuit, y compris l'entraînement personnel, les clubs, les écoles et la recherche, sans compte, publicité ni abonnement. Un usage commercial, comme l'entraînement rémunéré ou un produit payant, demande une autorisation préalable.",
+      },
+      {
+        q: "Sur quels ordinateurs fonctionne-t-il ?",
+        a: "Windows 10 et 11 (64 bits), Linux 64 bits, et macOS 11 ou version ultérieure sur les Mac Apple silicon et Intel. Il n'existe pas de version pour téléphone, tablette ou navigateur. L'interface de l'application est en anglais.",
+      },
+      {
+        q: "Fonctionne-t-il hors ligne, et collecte-t-il des données ?",
+        a: "Il fonctionne hors ligne une fois téléchargé. Il n'y a pas de télémétrie, et vos positions et vos nages sont enregistrées sous forme de fichiers sur votre propre ordinateur.",
+      },
+      {
+        q: "Qu'est-ce qui freine le plus un nageur ?",
+        a: `Trois choses s'additionnent : la traînée de forme (la pression de l'eau sur les surfaces face à l'écoulement), la traînée de vague près de la surface et le frottement de la peau. La position les change beaucoup. Dans le modèle de Hydrodrag, à 2 m/s, lever la tête de 35° en position profilée augmente la traînée totale de ${n.headUp}, et glisser à 0,15 m de profondeur au lieu de 0,6 m l'augmente de ${n.surface}.`,
+      },
+      {
+        q: "Les chiffres sont-ils précis ?",
+        a: `Ce sont des estimations issues d'un modèle d'ingénierie en temps réel, pas de la CFD ni une mesure en laboratoire. Une position profilée serrée à 2 m/s donne ${n.tight} N, dans la plage de 50 à 80 N publiée pour les nageurs d'élite. Servez-vous-en pour comparer une position à une autre plutôt que pour obtenir des totaux exacts.`,
+      },
+      {
+        q: "Peut-il montrer des cycles de nage complets, pas seulement une glisse ?",
+        a: "Oui. Il anime le crawl, le dos, la brasse, le papillon et l'ondulation sous l'eau, et trace la traînée et la propulsion tout au long du cycle. Vous pouvez modifier les nages, en comparer deux et les partager sous forme de fichiers.",
+      },
+    ],
   },
 
   download: {
@@ -267,9 +302,17 @@ export const fr: Dict = {
       "Cette traduction est fournie pour votre commodité. En cas de divergence, la version anglaise prévaut.",
   },
 
+  notFound: {
+    title: "Page introuvable · Hydrodrag",
+    description: "Cette page n'existe pas sur le site de Hydrodrag.",
+    heading: "Hors de la ligne d'eau.",
+    text: "Il n'y a pas de page à cette adresse. Elle a peut-être été déplacée, ou le lien contient une faute de frappe.",
+  },
+
   terms: {
     title: "Conditions générales · Hydrodrag",
-    description: "Les conditions d'utilisation de l'application Hydrodrag et de ce site, en termes simples.",
+    description:
+      "Les conditions d'utilisation de l'application Hydrodrag et de ce site, en termes simples : licence, téléchargements, données, estimations et responsabilité.",
     eyebrow: "Conditions générales",
     heading: "Les petites lignes, en bref.",
     lede: "Ces conditions couvrent l'application de bureau Hydrodrag et ce site web. En téléchargeant ou en utilisant l'un ou l'autre, vous les acceptez. Si ce n'est pas le cas, merci de ne pas les utiliser.",
@@ -317,7 +360,8 @@ export const fr: Dict = {
 
   license: {
     title: "Licence · Hydrodrag",
-    description: "Hydrodrag est gratuit pour un usage non commercial sous la licence PolyForm Noncommercial 1.0.0.",
+    description:
+      "Hydrodrag est gratuit pour un usage non commercial sous licence PolyForm Noncommercial 1.0.0. Vos droits, ce qui demande une autorisation et le texte complet.",
     eyebrow: "Licence",
     heading: "Gratuit pour un usage non commercial.",
     lede: "Hydrodrag est publié sous la licence PolyForm Noncommercial 1.0.0. Voici ce que cela signifie en termes simples, suivi du texte juridique complet.",

@@ -6,3 +6,7 @@
 
 /_astro/*
   Cache-Control: public, max-age=31536000, immutable
+
+# The same site also answers on Cloudflare's own domain; keep that copy out of search.
+https://:project.pages.dev/*
+  X-Robots-Tag: noindex
